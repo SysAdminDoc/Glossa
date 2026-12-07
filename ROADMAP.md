@@ -25,6 +25,13 @@ Open work only. Items come from the 2026-09-10 research pass (see RESEARCH.md) a
   Acceptance: measured on the fixture set for at least es, de, ja and zh. If sending the held text as readable context and still restoring the page's own node by number scores better without duplicating or dropping holds, ship it. If not, record the numbers and close.
   Complexity: M
 
+- [ ] G-58 — Refresh the two test-only packages GitHub has advisories for
+  Why: happy-dom (the DOM the unit tests run in) and brace-expansion had 4 high and 3 moderate advisories open on 2026-12-07. Both are development dependencies and neither ships in the extension, so nobody using Glossa is exposed, but the tests do parse fixture HTML with happy-dom.
+  Evidence: the advisory list on the repository, read after the 2026-12-07 push. happy-dom is fixed in 21.0.4, brace-expansion in 5.0.12.
+  Touches: package.json, package-lock.json, and any unit test that leans on happy-dom 20 behaviour (21 is a major version)
+  Acceptance: both advisories close and the unit suite passes on the new versions.
+  Complexity: S
+
 ## P3
 
 - [ ] G-15 — Optional self-hosted LibreTranslate endpoint
