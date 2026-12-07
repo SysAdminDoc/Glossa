@@ -4,7 +4,7 @@
 
 <h1 align="center">Glossa</h1>
 
-<p align="center">Translate web pages on your own device. No cloud, no account, no telemetry.</p>
+<p align="center">Translate web pages on your own device. Nothing is uploaded, and there's no account to make.</p>
 
 <p align="center">
   <img alt="Version" src="https://img.shields.io/badge/version-0.4.0-7c6cf2" />
@@ -23,13 +23,13 @@
   <sub><em>If this project helps you, a coffee helps me keep working on it.</em></sub>
 </p>
 
-Glossa is a browser extension that translates pages without sending the text anywhere. It runs the same neural translation engine that Firefox uses for its built-in translator, compiled to WebAssembly, inside your browser. Page text never leaves the machine.
+Glossa is a browser extension that translates pages without sending the text anywhere. It runs the same neural translation engine that Firefox uses for its built-in translator, compiled to WebAssembly, inside your browser.
 
 ## Why another translator
 
 Every popular translator extension, including the ones marketed on privacy, ships with a cloud engine as the default. The one that leads the market keeps its source closed and had a public data leak in 2025. Browser built-in translators are convenient but you're trusting the vendor's word about what gets uploaded.
 
-Glossa takes the opposite approach. There is no cloud engine in the code at all, so there is nothing to opt out of. The extension holds no permission to read websites on its own. It touches a page only when you ask, and the only hosts it can ever contact are the three Mozilla-operated locations that serve the language models, or a mirror of them that you run yourself. On Chrome you can go further and switch to Chrome's own on-device translator, and then translating a page makes no request at all.
+Glossa has no cloud engine in its code at all, so there's nothing to opt out of. The extension holds no permission to read websites on its own. It touches a page only when you ask, and the only hosts it can ever contact are the three Mozilla-operated locations that serve the language models, or a mirror of them that you run yourself. On Chrome you can go further and switch to Chrome's own on-device translator, and then translating a page makes no request at all.
 
 <p align="center">
   <img src="docs/screenshots/page-bilingual.png" width="720" alt="A Spanish page with English translations shown under each block" />
@@ -46,7 +46,7 @@ Glossa takes the opposite approach. There is no cloud engine in the code at all,
 
 - Translates a whole page, keeping the original in place and showing the translation under each block. A replace mode is one click away, with the original as a hover tooltip.
 - Detects the page language locally. You can override it.
-- Keeps inline links and formatting inside sentences, and leaves code blocks, brand names marked `translate="no"`, and form fields alone. Web addresses, email addresses and reference numbers come back exactly as they went in.
+- Keeps inline links and formatting inside sentences, and leaves code, brand names marked `translate="no"` and form fields alone. Web addresses, email addresses and reference numbers come back exactly as they went in.
 - Follows content that arrives later, so infinite scroll and single-page apps get translated too. It notices revealed panels, text the page rewrites in place, shadow roots (closed ones too), and frames from the same site.
 - Handles a page written in more than one language. A quoted paragraph that declares its own `lang` is translated with that language's model, or left alone if you do not have it.
 - Restores the original page without a reload.
@@ -57,22 +57,20 @@ Glossa takes the opposite approach. There is no cloud engine in the code at all,
 - Downloads each language model once (roughly 20 to 45 MB per direction), verifies it against Mozilla's published hashes, and keeps it on disk. You see the size before anything downloads and can delete models from the options page.
 - Can use Chrome's built-in translator instead (Chrome 138 or newer, on a desktop with 22 GB of free disk). It runs on your device too. Chrome fetches its language packs from Google the first time you click Translate for a pair, and Glossa sends nothing to Mozilla while it's selected. Bergamot stays the default, and Firefox doesn't offer the choice.
 
-Glossa's own interface follows your browser's language: English, Spanish, German, French, Japanese and Chinese are included, and anything missing falls back to English.
+Glossa's own interface follows your browser's language. English, Spanish, German, French, Japanese and Chinese are included, and anything else falls back to English.
 
-Coverage follows Firefox's catalog: about 60 languages, all pivoting through English. A Spanish to French translation therefore runs two models.
+Coverage follows Firefox's catalog, about 60 languages that all pivot through English, so a Spanish to French translation runs two models.
 
 ## Install
 
-Glossa is not in any store yet. Load it unpacked from a release ZIP or from a local build. Every
-release asset ships a `.sha256` sidecar, so you can check a download before you trust it.
+Glossa is not in any store yet. Load it unpacked from a release ZIP or from a local build. Every release asset ships a `.sha256` sidecar, so you can check a download before you trust it.
 
 **Chrome, Edge, Brave, and other Chromium browsers** (Chrome 116 or newer)
 
 1. Download `glossa-chrome-vX.Y.Z.zip` from the [releases page](https://github.com/SysAdminDoc/Glossa/releases) and extract it to a folder you will keep. The browser loads the extension from that folder on every start.
 2. Open `chrome://extensions`, turn on Developer mode, click Load unpacked, and pick the folder.
 
-A `.crx` is attached as well, for anyone who would rather keep one file. Chromium refuses to install
-a self-signed CRX downloaded from the web, so the ZIP is the path that works.
+A `.crx` is attached as well, for anyone who would rather keep one file. Chromium refuses to install a self-signed CRX downloaded from the web, so the ZIP is the path that works.
 
 **Firefox** (Firefox 142 or newer)
 
@@ -82,37 +80,17 @@ a self-signed CRX downloaded from the web, so the ZIP is the path that works.
 
 ## What to expect
 
-What you'll notice, honestly.
+Glossa is slower than Firefox's own built-in translator on the same machine, and it always will be. Firefox runs the engine's matrix multiplication through `WebAssembly.mozIntGemm`, which is only available to privileged browser code, and it can use threads. An extension gets neither, so Glossa runs a single-threaded SIMD build. Expect a long article to take a few seconds rather than under one.
 
-**Speed.** Glossa is slower than Firefox's own built-in translator on the same machine, and it always
-will be. Firefox runs the engine's matrix multiplication through `WebAssembly.mozIntGemm`, which is
-only available to privileged browser code, and it can use threads. An extension gets neither, so
-Glossa runs a single-threaded SIMD build. Expect a long article to take a few seconds rather than
-under one.
+The models are Mozilla's. On Mozilla's own test set they score about 3 COMET22 points below Google Translate on average across the 113 released models (September 2026), and come out ahead on one, English to Urdu. Most pairs are close enough that you won't care. The furthest behind, at 4.5 to 5.5 points, are Malayalam, Kannada, Telugu, Tamil, Lithuanian and Bengali into English, and English into Azerbaijani, Persian, Latvian, Korean and Thai. Before a language downloads, the popup and the settings page say whether its quality is standard or lower, with both scores in the tooltip. Mozilla publishes the numbers at [mozilla.github.io/translations/final-evals](https://mozilla.github.io/translations/final-evals/), and `node tools/quality-reference.mjs` refreshes the Google figures Glossa compares against.
 
-**Quality.** These are Mozilla's models. On Mozilla's own test set they score about 3 COMET22 points
-below Google Translate on average across the 113 released models (September 2026), and come out ahead
-on one, English to Urdu. Most pairs are close enough that you won't care. The furthest behind, at 4.5
-to 5.5 points, are Malayalam, Kannada, Telugu, Tamil, Lithuanian and Bengali into English, and English
-into Azerbaijani, Persian, Latvian, Korean and Thai. Before a language downloads, the popup and the
-settings page say whether its quality is standard or lower, with both scores in the tooltip.
-Mozilla publishes the numbers at
-[mozilla.github.io/translations/final-evals](https://mozilla.github.io/translations/final-evals/), and
-`node tools/quality-reference.mjs` refreshes the Google figures Glossa compares against.
+Each language model takes about 140 MB once it's loaded, most of it working space for the engine. On the Spanish test page the engine's memory reached 196 MB with one language loaded, 338 MB with two (a translation through English, Spanish to French say, needs both) and 406 MB with three, the most Glossa keeps at once. Routes through English share the English model, and everything goes back 15 seconds after the last translation. On Chrome you can keep languages loaded longer in the settings, which saves reloading them as you move between pages. `npm run smoke:memory` measures this.
 
-**Memory.** Each language model takes about 140 MB once it's loaded, most of it working space for the
-engine. On the Spanish test page the engine's memory reached 196 MB with one language loaded, 338 MB
-with two (a translation through English, Spanish to French say, needs both) and 406 MB with three,
-the most Glossa keeps at once. Routes through English share the English model, and everything goes
-back 15 seconds after the last translation. On Chrome you can keep languages loaded longer in the
-settings, which saves reloading them as you move between pages. `npm run smoke:memory` measures this.
-
-**Hardware.** The engine needs WebAssembly SIMD: any x86 CPU with SSE4.1 (Intel from 2008, AMD from
-2011) or a 64-bit ARM machine. It never shipped for 32-bit ARM, so old Android phones cannot run it.
+The engine needs WebAssembly SIMD, which means any x86 CPU with SSE4.1 (Intel from 2008, AMD from 2011) or a 64-bit ARM machine. It never shipped for 32-bit ARM, so old Android phones cannot run it.
 
 ## Build from source
 
-Requirements: Node 24 or newer, Python 3 with Pillow (only for regenerating icons).
+You need Node 24 or newer, plus Python 3 with Pillow if you regenerate the icons.
 
 ```bash
 npm install
@@ -120,59 +98,34 @@ npm run engine:fetch    # downloads the 5 MB Bergamot WASM binary and verifies b
 npm run build           # writes dist/chrome, dist/firefox, and one ZIP per target
 ```
 
-`npm run verify` runs the typecheck, lint, unit tests, and build. `npm run smoke` builds a test variant with a loopback host permission and runs the headless Chromium test, which downloads the Spanish to English model and translates a fixture page through the real popup. `npm run smoke:firefox` does the same in the system Firefox through Selenium (`pip install selenium`; geckodriver is fetched automatically). `npm run screenshots` refreshes the images above the same way. If your firewall blocks outbound traffic per binary, point the smoke at a Chromium build it does allow with `GLOSSA_CHROMIUM_PATH`.
+`npm run verify` runs the typecheck, lint, unit tests, and build. `npm run smoke` builds a test variant with a loopback host permission and runs the headless Chromium test, which downloads the Spanish to English model and translates a fixture page through the real popup. `npm run smoke:firefox` does the same in the system Firefox through Selenium (`pip install selenium`, and geckodriver is fetched automatically). `npm run screenshots` refreshes the images above the same way. If your firewall blocks outbound traffic per binary, point the smoke at a Chromium build it does allow with `GLOSSA_CHROMIUM_PATH`.
 
 `npm run smoke:chrome-engine` needs Chrome itself (138 or newer), because Chromium builds don't ship the built-in translator. Chrome ignores `--load-extension`, so the test loads the build over the DevTools protocol, switches the engine, downloads a pack from a real click in the popup, and fails if any request reaches a Mozilla host.
 
 `npm run smoke:mirror` builds a small Spanish to English mirror under `.tmp/mirror` the first time, serves it from the loopback server, and translates the fixture through it. It fails if any request reaches a Mozilla or Google host, and also if the mirror's own files are missing from what the extension fetched.
 
-`npm run verify:release` runs everything: the checks above, every browser smoke and the axe pass. `GLOSSA_SMOKE_PIVOT=1` adds a Spanish to French run, which goes through English and downloads a second model. `npm run smoke:a11y` runs axe against the popup, the options page and a translated page, and fails on any violation.
+`npm run verify:release` runs everything, which is the checks above, every browser smoke and the axe pass. `GLOSSA_SMOKE_PIVOT=1` adds a Spanish to French run, which goes through English and downloads a second model. `npm run smoke:a11y` runs axe against the popup, the options page and a translated page, and fails on any violation.
 
-`npm run bump 0.3.0` moves every version string and dates the changelog heading. `npm run release`
-builds the artifacts with their SHA-256 sidecars and a CRX; `npm run release:publish` also tags the
-commit and creates the GitHub release. The CRX signing key is generated into a gitignored
-`glossa.pem` on first use, and keeping that file is what keeps the extension id stable.
+`npm run bump 0.3.0` moves every version string and dates the changelog heading. `npm run release` builds the artifacts with their SHA-256 sidecars and a CRX. `npm run release:publish` also tags the commit and creates the GitHub release. The CRX signing key is generated into a gitignored `glossa.pem` on first use, and keeping that file is what keeps the extension id stable.
 
 ## For store reviewers
 
-**Single purpose.** Glossa translates the text of a web page into another language, on the user's own
-machine. It does nothing else.
+**Single purpose.** Glossa translates the text of a web page into another language, on the user's own machine. It does nothing else.
 
 **Why each permission is there.**
 
-- `activeTab` and `scripting`: the content script is injected into the tab the user invokes Glossa
-  on, and only then. There is no content script declared for any site.
-- `storage` and `unlimitedStorage`: settings, and the language models, which are tens of megabytes
-  each and live in the browser's Cache storage.
-- `contextMenus`: the "Translate this page" and "Translate selection" entries.
-- `offscreen` (Chrome only): the translation engine is a WebAssembly module in a Web Worker, and a
-  service worker cannot keep one alive. Firefox's background page hosts it directly and the Firefox
-  package contains no offscreen code at all.
-- Three host permissions, all Mozilla-operated: `firefox.settings.services.mozilla.com` for the
-  model catalog, `firefox-settings-attachments.cdn.mozilla.net` and Mozilla's model bucket on
-  `storage.googleapis.com` for the model files themselves.
-- `<all_urls>` is optional and never requested at install. It is asked for, from a click, only when
-  a user adds an "always translate" rule for a site, and only for that site, or when they point
-  Glossa at their own model mirror, and only for that host. The one request for every site comes
-  when a user adds a language to always translate. Telling a page's language means reading it, so
-  that setting can't work with less, and the options page says so above the button.
+- `activeTab` and `scripting` put the content script into the tab the user invokes Glossa on, and only then. No content script is declared for any site.
+- `storage` and `unlimitedStorage` hold the settings and the language models, which are tens of megabytes each and live in the browser's Cache storage.
+- `contextMenus` adds the "Translate this page" and "Translate selection" entries.
+- `offscreen` (Chrome only) is there because the translation engine is a WebAssembly module in a Web Worker, and a service worker cannot keep one alive. Firefox's background page hosts it directly and the Firefox package contains no offscreen code at all.
+- Three host permissions, all Mozilla-operated. `firefox.settings.services.mozilla.com` serves the model catalog, and `firefox-settings-attachments.cdn.mozilla.net` and Mozilla's model bucket on `storage.googleapis.com` serve the model files.
+- `<all_urls>` is optional and never requested at install. It is asked for, from a click, only when a user adds an "always translate" rule for a site, and only for that site, or when they point Glossa at their own model mirror, and only for that host. The one request for every site comes when a user adds a language to always translate. Telling a page's language means reading it, so that setting can't work with less, and the options page says so above the button.
 
-**About the model files.** The engine is a WebAssembly binary inside the package; it is never
-fetched at runtime. What is fetched is data: the language model files Mozilla publishes for its own
-translator. Each file is checked against the SHA-256 hash in Mozilla's catalog before it is used,
-whichever of the two sources served it, and nothing is fetched until a user asks for a language.
+**About the model files.** The engine is a WebAssembly binary inside the package and is never fetched at runtime. Only data is fetched, the language model files Mozilla publishes for its own translator. Each file is checked against the SHA-256 hash in Mozilla's catalog before it is used, whichever of the two sources served it, and nothing is fetched until a user asks for a language.
 
-**What is sent.** Nothing but those model requests. Page text is translated in a Web Worker inside
-the extension and never leaves the machine. There is no analytics, no telemetry, no account, no
-remote configuration and no error reporting. With the optional Chrome engine selected, translation goes
-through the browser's own on-device Translator API instead, and the extension makes no model
-requests at all.
+**What is sent.** Nothing but those model requests. Page text is translated in a Web Worker inside the extension and never leaves the machine. There is no analytics, no telemetry, no account, no remote configuration and no error reporting. With the optional Chrome engine selected, translation goes through the browser's own on-device Translator API instead, and the extension makes no model requests at all.
 
-**Rebuilding the package.** Every release carries `glossa-source-vX.Y.Z.zip` with the full source,
-the lockfile, and a `BUILDING.txt` naming the exact steps and the engine hashes. The packages are
-byte-reproducible: `npm ci --ignore-scripts && npm rebuild esbuild && npm run engine:fetch &&
-npm run build` produces ZIPs whose SHA-256 matches the published ones exactly, which
-`npm run verify:source` checks by unpacking the archive and doing it.
+**Rebuilding the package.** Every release carries `glossa-source-vX.Y.Z.zip` with the full source, the lockfile, and a `BUILDING.txt` naming the exact steps and the engine hashes. The packages are byte-reproducible. Running `npm ci --ignore-scripts && npm rebuild esbuild && npm run engine:fetch && npm run build` produces ZIPs whose SHA-256 matches the published ones exactly, and `npm run verify:source` checks that by unpacking the archive and doing it.
 
 ## How it works
 
@@ -191,7 +144,7 @@ page  ──(activeTab click)──▶  content script
                        translated HTML fragments back into the page
 ```
 
-The engine binary ships inside the package. Models are data. The catalog at `firefox.settings.services.mozilla.com` says which files a pair needs and publishes a SHA-256 hash for each. The bytes then come from one of two Mozilla-operated sources that hold identical files: the Remote Settings CDN at `firefox-settings-attachments.cdn.mozilla.net`, or Mozilla's model registry bucket on Google Cloud Storage. The CDN answers 406 to any browser whose user agent says "Chrome", so Chromium browsers end up on the bucket after one refused request. Every file is verified against the catalog hash before it is stored, whichever source served it. All three locations are listed in the manifest and nothing else is.
+The engine binary ships inside the package. Models are data. The catalog at `firefox.settings.services.mozilla.com` says which files a pair needs and publishes a SHA-256 hash for each. The bytes then come from one of two Mozilla-operated sources that hold identical files. One is the Remote Settings CDN at `firefox-settings-attachments.cdn.mozilla.net`, and the other is Mozilla's model registry bucket on Google Cloud Storage. The CDN answers 406 to any browser whose user agent says "Chrome", so Chromium browsers end up on the bucket after one refused request. Every file is verified against the catalog hash before it is stored, whichever source served it. All three locations are listed in the manifest and nothing else is.
 
 ## Privacy
 
@@ -218,7 +171,7 @@ The mirror's catalog becomes the authority for the hashes. A mirror someone else
 
 ## Licenses
 
-Glossa is MIT. The Bergamot engine (`bergamot-translator.js` and `bergamot-translator.wasm`) and the language models are Mozilla Public License 2.0; the license text ships in every build as `LICENSE.bergamot.txt`. See [vendor/bergamot/README.md](vendor/bergamot/README.md) for how the engine is pinned and updated.
+Glossa is MIT. The Bergamot engine (`bergamot-translator.js` and `bergamot-translator.wasm`) and the language models are Mozilla Public License 2.0, and the license text ships in every build as `LICENSE.bergamot.txt`. See [vendor/bergamot/README.md](vendor/bergamot/README.md) for how the engine is pinned and updated.
 
 ## Acknowledgements
 
