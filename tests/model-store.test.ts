@@ -83,6 +83,23 @@ let plan: FetchPlan = { calls: [] };
 // When set, any request to Mozilla's attachment CDN answers with this status instead of bytes.
 let refuseCdnWith: number | null = null;
 
+// One entry of the bucket's registry: where a model's files are, the hash of the model file, and
+// Mozilla's score for it.
+function registryEntry(folder: string, modelHash: string, comet22: number) {
+  return {
+    files: {
+      model: { path: `models/${folder}/model.bin.gz`, uncompressedHash: modelHash },
+      vocab: { path: `models/${folder}/vocab.bin.gz`, uncompressedHash: modelHash }
+    },
+    metrics: { "flores200-plus": { comet22 } }
+  };
+}
+const DEFAULT_REGISTRY: Record<string, unknown[]> = { "es-en": [registryEntry("es-en", PLAIN_HASH, 0.8572)] };
+// What the registry request answers with. Every fresh store starts from the default.
+let registryModels: Record<string, unknown[]> = DEFAULT_REGISTRY;
+// Bucket files that are not the one every test downloads, by the end of their address.
+const otherFiles = new Map<string, Uint8Array>();
+
 globals.fetch = async (url: string, init?: { signal?: AbortSignal; headers?: Record<string, string> }) => {
   const range = init?.headers?.["range"];
   plan.calls.push({ url, range });
@@ -99,17 +116,7 @@ globals.fetch = async (url: string, init?: { signal?: AbortSignal; headers?: Rec
       new TextEncoder().encode(
         JSON.stringify({
           baseUrl: "https://storage.googleapis.com/moz-fx-translations-data--303e-prod-translations-data",
-          models: {
-            "es-en": [
-              {
-                files: {
-                  model: { path: "models/es-en/model.bin.gz", uncompressedHash: PLAIN_HASH },
-                  vocab: { path: "models/es-en/vocab.bin.gz", uncompressedHash: PLAIN_HASH }
-                },
-                metrics: { "flores200-plus": { comet22: 0.8572 } }
-              }
-            ]
-          }
+          models: registryModels
         })
       )
     );
@@ -117,9 +124,10 @@ globals.fetch = async (url: string, init?: { signal?: AbortSignal; headers?: Rec
   const attempt = plan.calls.filter((c) => c.url === url).length - 1;
   const dropAfter = plan.dropAfter?.[attempt];
   const start = range && !plan.ignoreRange ? Number(/bytes=(\d+)-/.exec(range)?.[1] ?? 0) : 0;
-  const slice = GZIPPED.subarray(start, dropAfter === undefined ? undefined : start + dropAfter);
+  const body = [...otherFiles].find(([ending]) => url.endsWith(ending))?.[1] ?? GZIPPED;
+  const slice = body.subarray(start, dropAfter === undefined ? undefined : start + dropAfter);
   // A dropped connection: the server promised the rest of the file and delivered part of it.
-  const declared = GZIPPED.byteLength - start;
+  const declared = body.byteLength - start;
   return new FakeResponse(slice, start > 0 ? 206 : 200, declared);
 };
 
@@ -154,17 +162,35 @@ function pair() {
   };
 }
 
+// The same two files under another pair's name, the way the catalog spells it.
+function pairOf(sourceLanguage: string, targetLanguage: string) {
+  const id = `${sourceLanguage}-${targetLanguage}`;
+  return {
+    sourceLanguage,
+    targetLanguage,
+    version: "3.0",
+    records: {
+      model: { ...record("model", `m-${id}`), sourceLanguage, targetLanguage },
+      vocab: { ...record("vocab", `v-${id}`), sourceLanguage, targetLanguage }
+    }
+  };
+}
+
 // A store that has not been told anything about the CDN yet, so it tries the CDN first the way a
 // fresh install does.
 function freshStoreTryingCdn() {
   caches_.clear();
   plan = { calls: [] };
+  registryModels = DEFAULT_REGISTRY;
+  otherFiles.clear();
   return new ModelStore();
 }
 
 function freshStore() {
   caches_.clear();
   plan = { calls: [] };
+  registryModels = DEFAULT_REGISTRY;
+  otherFiles.clear();
   const store = new ModelStore();
   // Pretend the CDN already refused us, so every test takes the bucket path with its gzip files.
   (store as unknown as { sourceState: unknown }).sourceState = { cdnRefusedAt: Date.now() };
@@ -361,4 +387,78 @@ test("the score shown before a download is the registry's for the exact model, a
   mirrored.setMirror("https://models.example.org/glossa/");
   assert.equal(await mirrored.modelScore(pair() as never), null);
   assert.deepEqual(plan.calls, [], "the store reached Mozilla's registry with a mirror set");
+});
+
+// Reported in #1. Mozilla's registry files Chinese under zh and zh_hant where its catalog says
+// zh-Hans and zh-Hant, and keeps Bosnian, Croatian and Serbian together under hbs. The model
+// file's hash is the same in both, and it is the only thing that has to match.
+test("a pair the registry files under another name is found by its model's hash", async () => {
+  const store = freshStore();
+  registryModels = {
+    // A model under the pair's own name that is not the catalog's must not be taken for it.
+    "zh-Hans-en": [registryEntry("stale", "1".repeat(64), 0.5)],
+    "es-en": [registryEntry("es-en", "2".repeat(64), 0.8572)],
+    "zh-en": [registryEntry("zh-en", PLAIN_HASH, 0.8613)]
+  };
+  const chinese = pairOf("zh-Hans", "en");
+  assert.equal(await store.modelScore(chinese as never), 0.8613);
+  await store.ensurePair(chinese as never, () => undefined);
+  assert.equal(await store.isPairInstalled(chinese as never), true);
+  const files = plan.calls.map((call) => call.url).filter((url) => url.endsWith(".bin.gz"));
+  assert.deepEqual(
+    files.map((url) => url.slice(url.indexOf("models/"))).sort(),
+    ["models/zh-en/model.bin.gz", "models/zh-en/vocab.bin.gz"]
+  );
+
+  const croatian = freshStore();
+  registryModels = { "hbs-en": [registryEntry("hbs-en", PLAIN_HASH, 0.87)] };
+  await croatian.ensurePair(pairOf("hr", "en") as never, () => undefined);
+  assert.equal(await croatian.isPairInstalled(pairOf("hr", "en") as never), true);
+});
+
+test("a model the registry does not hold under any name is refused by the pair's name", async () => {
+  const store = freshStore();
+  registryModels = { "zh-en": [registryEntry("zh-en", "1".repeat(64), 0.8613)] };
+  const chinese = pairOf("zh-Hans", "en");
+  await assert.rejects(store.ensurePair(chinese as never, () => undefined), /zh-Hans to en \(3\.0\) is not available from Mozilla's model registry/);
+  assert.equal(await store.modelScore(chinese as never), null);
+  assert.equal(await store.isPairInstalled(chinese as never), false);
+});
+
+// Found while checking #1 in Chromium (2026-12-07). The catalog's English to Chinese 3.0 takes its
+// model and vocabularies from one training run and its shortlist from an older run of the same
+// pair. Both runs are in the bucket under the same name, and the registry carries a hash for model
+// files only, so the shortlist in the model's own entry is simply not the one the catalog means.
+test("a file the model's own registry entry does not hold is taken from a sibling run, and still has to match the catalog", async () => {
+  const notIt = new Uint8Array(gzipSync(new Uint8Array([1, 2, 3, 4])));
+  const runs = { "en-zh": [registryEntry("older-run", "1".repeat(64), 0.8), registryEntry("newer-run", PLAIN_HASH, 0.9)] };
+  const chinese = pairOf("en", "zh-Hans");
+  const asked = () =>
+    plan.calls
+      .map((call) => call.url)
+      .filter((url) => url.endsWith(".bin.gz"))
+      .map((url) => url.slice(url.indexOf("models/")))
+      .sort();
+
+  const store = freshStore();
+  registryModels = runs;
+  otherFiles.set("models/newer-run/vocab.bin.gz", notIt);
+  await store.ensurePair(chinese as never, () => undefined);
+  assert.equal(await store.isPairInstalled(chinese as never), true);
+  // The model is known by its hash and is never looked for anywhere else.
+  assert.deepEqual(asked(), ["models/newer-run/model.bin.gz", "models/newer-run/vocab.bin.gz", "models/older-run/vocab.bin.gz"]);
+
+  // With the right file in the model's own entry, which is nearly always, no sibling is asked.
+  const usual = freshStore();
+  registryModels = runs;
+  await usual.ensurePair(chinese as never, () => undefined);
+  assert.deepEqual(asked(), ["models/newer-run/model.bin.gz", "models/newer-run/vocab.bin.gz"]);
+
+  // And a file no run holds is refused the way it always was, with nothing installed.
+  const nowhere = freshStore();
+  registryModels = runs;
+  otherFiles.set("models/newer-run/vocab.bin.gz", notIt);
+  otherFiles.set("models/older-run/vocab.bin.gz", notIt);
+  await assert.rejects(nowhere.ensurePair(chinese as never, () => undefined), /vocab\.esen\.bin failed its hash check after download/);
+  assert.equal(await nowhere.isPairInstalled(chinese as never), false);
 });

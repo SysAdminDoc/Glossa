@@ -154,6 +154,31 @@ interface GcsRegistry {
   models: Record<string, GcsRegistryModel[]>;
 }
 
+// The registry's entry for the exact model a pair would download. The model file's hash is what
+// joins the two, and the only thing that has to match: the registry names its languages its own
+// way (`zh` and `zh_hant` for the catalog's zh-Hans and zh-Hant, one `hbs-en` for Bosnian, Croatian
+// and Serbian), so looking only under the catalog's pair name left seven pairs with a model in the
+// bucket and no way to it (#1, counted against both lists on 2026-12-07). The pair's own name is
+// tried first because that is where nearly every model is. The other training runs filed under
+// the same name come back with it, for the one case where the catalog took a file from one of them.
+interface RegistryMatch {
+  entry: GcsRegistryModel;
+  siblings: GcsRegistryModel[];
+}
+
+function registryMatchFor(registry: GcsRegistry, pair: PairFiles): RegistryMatch | null {
+  const hash = pair.records.model?.decompressedHash;
+  if (!hash) return null;
+  const holdsModel = (candidate: GcsRegistryModel) => candidate?.files?.["model"]?.uncompressedHash === hash;
+  const named = registry.models[`${pair.sourceLanguage}-${pair.targetLanguage}`];
+  for (const candidates of [named, ...Object.values(registry.models)]) {
+    if (!Array.isArray(candidates)) continue;
+    const entry = candidates.find(holdsModel);
+    if (entry) return { entry, siblings: candidates.filter((candidate) => candidate !== entry) };
+  }
+  return null;
+}
+
 const GCS_FILE_KEYS: Record<ModelFileType, string> = {
   model: "model",
   lex: "lexicalShortlist",
@@ -535,10 +560,26 @@ export class ModelStore {
       }
     }
     if (!data) {
-      const url = await this.gcsUrlFor(pair, fileType, record);
-      const compressed = await this.fetchBytes(url, null, record.id, signal, onLoaded, null);
-      data = await decompress(compressed, "gzip");
+      // The model's own registry entry first, and nearly always last. The catalog can pair a model
+      // with a file from another training run of the same languages: English to Chinese 3.0 takes
+      // its shortlist from an older run, the one such file in 232 measured on 2026-12-07. The
+      // registry has a hash for model files only, so the way to find that file is to fetch each
+      // sibling run's and hold it to the catalog's hash, which is what decides in every case.
+      const urls = await this.gcsUrlsFor(pair, fileType, record);
+      for (const [index, url] of urls.entries()) {
+        let compressed: Uint8Array;
+        try {
+          compressed = await this.fetchBytes(url, null, record.id, signal, onLoaded, null);
+        } catch (error) {
+          // What arrived of a sibling's file must not be resumed against the first address later.
+          if (index > 0) await dropPartial(record.id);
+          throw error;
+        }
+        data = await decompress(compressed, "gzip");
+        if (index === urls.length - 1 || (await sha256Hex(data)) === record.decompressedHash) break;
+      }
     }
+    if (!data) throw new Error(`${record.name} could not be downloaded`);
     const hash = await sha256Hex(data);
     if (hash !== record.decompressedHash) {
       throw new Error(`${record.name} failed its hash check after download`);
@@ -641,25 +682,30 @@ export class ModelStore {
 
   // Locate the same file in Mozilla's GCS registry. The registry only carries a hash for the
   // model file, so the model record's decompressed hash is the join key; vocab and shortlist
-  // paths come from the matched entry and are verified against the catalog after download.
-  private async gcsUrlFor(pair: PairFiles, fileType: ModelFileType, record: ModelRecord): Promise<string> {
+  // paths come from the matched entry and are verified against the catalog after download. The
+  // answer is that entry's address, then the same file in each sibling run, to be tried in order.
+  // A model has no second address: its hash is what picked the entry.
+  private async gcsUrlsFor(pair: PairFiles, fileType: ModelFileType, record: ModelRecord): Promise<string[]> {
     const registry = await this.getGcsRegistry();
     const modelRecord = pair.records.model;
     if (!modelRecord?.decompressedHash) {
       throw new Error("Pair has no model hash to match against the registry");
     }
-    const candidates = registry.models[`${pair.sourceLanguage}-${pair.targetLanguage}`] ?? [];
-    const entry = candidates.find((candidate) => candidate.files["model"]?.uncompressedHash === modelRecord.decompressedHash);
-    if (!entry) {
+    const match = registryMatchFor(registry, pair);
+    if (!match) {
       throw new Error(
         `${pair.sourceLanguage} to ${pair.targetLanguage} (${pair.version}) is not available from Mozilla's model registry in this browser`
       );
     }
-    const file = entry.files[GCS_FILE_KEYS[fileType]];
-    if (!file?.path) {
+    const key = GCS_FILE_KEYS[fileType];
+    const own = match.entry.files[key]?.path;
+    if (!own) {
       throw new Error(`Registry entry for ${pair.sourceLanguage}-${pair.targetLanguage} has no ${fileType} file (${record.name})`);
     }
-    return `${registry.baseUrl.replace(/\/$/, "")}/${file.path}`;
+    const elsewhere = fileType === "model" ? [] : match.siblings.map((sibling) => sibling?.files?.[key]?.path);
+    const paths = [own, ...elsewhere.filter((path): path is string => typeof path === "string" && path.length > 0)];
+    const base = registry.baseUrl.replace(/\/$/, "");
+    return [...new Set(paths)].map((path) => `${base}/${path}`);
   }
 
   // Mozilla's score for the model this pair would download (COMET22 on FLORES+), from its registry,
@@ -671,8 +717,7 @@ export class ModelStore {
     if (this.mirror || !hash) return null;
     try {
       const registry = await this.getGcsRegistry();
-      const candidates = registry.models[`${pair.sourceLanguage}-${pair.targetLanguage}`] ?? [];
-      const score = candidates.find((candidate) => candidate.files["model"]?.uncompressedHash === hash)?.metrics?.["flores200-plus"]?.comet22;
+      const score = registryMatchFor(registry, pair)?.entry.metrics?.["flores200-plus"]?.comet22;
       return typeof score === "number" ? score : null;
     } catch {
       return null;
