@@ -9,6 +9,12 @@ addons.mozilla.org account, and `web-ext sign --channel unlisted` uploads the pa
 under that account. Neither the key nor the account exists in this environment, and neither can be
 created without a person.
 
+Checked again on 2026-12-07: `WEB_EXT_API_KEY` and `WEB_EXT_API_SECRET` are still not set, for the
+user or the machine. Two things stand between here and a signed file, and both are the owner's.
+Making the key means accepting Mozilla's add-on distribution agreement under a Mozilla account, and
+which account that is has to be chosen by the person it belongs to. The signed file is also a
+release artifact, so it gets made as part of the next release and not in between.
+
 Everything else it needed is done: the Firefox package passes `web-ext lint` with no errors,
 warnings or notices (G-24), and every release carries a source archive that reproduces the package
 byte for byte, which is what AMO asks for when the submitted files came out of a build (G-35).
