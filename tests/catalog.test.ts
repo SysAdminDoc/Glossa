@@ -168,6 +168,62 @@ test("an unknown filter expression makes a record unusable", () => {
   assert.equal(isRecordUsable(gated, DESKTOP), false);
 });
 
+// Reported in #1. Mozilla's older collection gates records with shapes the v2 collection does not
+// use yet: an OR across two names, and a three-way channel list.
+test("a compound filter expression is evaluated rather than looked up", () => {
+  const either = "env.appinfo.OS != 'Android' || env.channel != 'release'";
+  assert.equal(matchesEnvironment(either, DESKTOP), true);
+  assert.equal(matchesEnvironment(either, ANDROID), false);
+  assert.equal(matchesEnvironment(either, { os: "android", channel: "nightly" }), true);
+  const channels = "env.channel == 'default' || env.channel == 'nightly' || env.channel == 'beta'";
+  assert.equal(matchesEnvironment(channels, DESKTOP), false);
+  assert.equal(matchesEnvironment(channels, NIGHTLY), true);
+  const both = "env.appinfo.OS != 'Android' && env.channel == 'nightly'";
+  assert.equal(matchesEnvironment(both, DESKTOP), false);
+  assert.equal(matchesEnvironment(both, NIGHTLY), true);
+  assert.equal(matchesEnvironment("!(env.appinfo.OS == 'Android')", DESKTOP), true);
+  assert.equal(matchesEnvironment("!(env.appinfo.OS == 'Android')", ANDROID), false);
+  assert.equal(matchesEnvironment('env.appinfo.OS == "Android"', ANDROID), true);
+  // && binds tighter than ||, so this reads "Android, or (not Android and nightly)".
+  const mixed = "env.appinfo.OS == 'Android' || env.appinfo.OS != 'Android' && env.channel == 'nightly'";
+  assert.equal(matchesEnvironment(mixed, ANDROID), true);
+  assert.equal(matchesEnvironment(mixed, DESKTOP), false);
+  assert.equal(matchesEnvironment(mixed, NIGHTLY), true);
+
+  const records = [
+    record({ fileType: "model", sourceLanguage: "zh-Hans", targetLanguage: "en", filter_expression: either }),
+    record({ fileType: "vocab", sourceLanguage: "zh-Hans", targetLanguage: "en", filter_expression: either })
+  ];
+  assert.equal(selectPairFiles(records, "zh-Hans", "en", DESKTOP)?.version, "3.0");
+  assert.equal(selectPairFiles(records, "zh-Hans", "en", ANDROID), null);
+});
+
+test("an expression that cannot be read in full, or asks what is not known, is never true", () => {
+  for (const expression of [
+    "env.appinfo.OS == 'Android' ||",
+    "|| env.appinfo.OS == 'Android'",
+    "env.appinfo.OS = 'Android'",
+    "(env.appinfo.OS != 'Android'",
+    "env.appinfo.OS != 'Android')",
+    "env.appinfo.OS",
+    "'Android'",
+    "env.appinfo.OS != 'Android' env.channel == 'release'",
+    "env.appinfo.OS != Android",
+    "true",
+    "env.appinfo.OS != 'Android' || env.version|versionCompare('140') >= 0",
+    "env.appinfo.OS != 'Android' || env.locale == 'en-US'",
+    // A desktop is only known not to be Android: which desktop is not something to guess at.
+    "env.appinfo.OS == 'WINNT'",
+    "env.appinfo.OS != 'WINNT'",
+    "env.channel != 'release' || env.appinfo.OS != 'Darwin'",
+    // Longer than any gate in use, and nested as deep as it is long.
+    `${"(".repeat(20000)}env.channel == 'nightly'${")".repeat(20000)}`
+  ]) {
+    assert.equal(matchesEnvironment(expression, DESKTOP), false, expression);
+    assert.equal(matchesEnvironment(expression, NIGHTLY), false, expression);
+  }
+});
+
 test("desktop gets the base build and Android gets base-memory for a split pair", () => {
   const records = splitPair("ja", "en");
   const desktop = selectPairFiles(records, "ja", "en", DESKTOP);

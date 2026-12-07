@@ -104,9 +104,10 @@ export function compareVersions(a: string, b: string): number {
 
 // Remote Settings gates some records with a JEXL filter expression that Firefox evaluates against
 // its own environment. Three expressions are in use (checked against the live collection on
-// 2026-09-10): two split a pair into a desktop `base` build and an Android `base-memory` build, and
-// one keeps prerelease pairs (az, be, bs, nb, nn at 3.0a1) on the nightly channel. Ignoring them
-// means a desktop browser loading the Android build and offering prereleases as if they shipped.
+// 2026-09-10 and again on 2026-12-07): two split a pair into a desktop `base` build and an Android
+// `base-memory` build, and one keeps prerelease pairs (az, be, bs, nb, nn at 3.0a1) on the nightly
+// channel. Ignoring them means a desktop browser loading the Android build and offering prereleases
+// as if they shipped.
 export interface CatalogEnvironment {
   os: "desktop" | "android";
   // "release" is every normal install. "nightly" is what the experimental-models setting asks for,
@@ -116,19 +117,106 @@ export interface CatalogEnvironment {
 
 export const DEFAULT_ENVIRONMENT: CatalogEnvironment = { os: "desktop", channel: "release" };
 
-const KNOWN_FILTERS = new Map<string, (environment: CatalogEnvironment) => boolean>([
-  ["env.appinfo.OS == 'Android'", (environment) => environment.os === "android"],
-  ["env.appinfo.OS != 'Android'", (environment) => environment.os !== "android"],
-  ["env.channel == 'default' || env.channel == 'nightly'", (environment) => environment.channel === "nightly"]
-]);
+// The gates are read rather than matched against a list of known strings: Mozilla's older
+// collection already combines the same two names in other ways (`env.appinfo.OS != 'Android' ||
+// env.channel != 'release'`, a three-way channel list), and a record gated by a spelling this file
+// had not seen would otherwise vanish without a word (#1). What is read is deliberately small, and
+// a long way short of JEXL: comparisons of `env.appinfo.OS` and `env.channel` with a quoted string,
+// joined by `&&`, `||`, `!` and brackets. Anything else makes the record unusable, as before: a
+// gate nobody can read is a gate nobody understands.
+const FILTER_TOKEN = /\s*(\|\||&&|==|!=|!|\(|\)|'[^']*'|"[^"]*"|env(?:\.[A-Za-z_]+)+)/y;
+const MAX_FILTER_LENGTH = 512;
 
-// A full JEXL evaluator would be a liability in an extension, and an expression nobody has read is
-// a gate nobody understands, so anything outside the known set makes the record unusable.
+class UnreadableFilter extends Error {}
+
+function filterTokens(expression: string): string[] {
+  const tokens: string[] = [];
+  FILTER_TOKEN.lastIndex = 0;
+  while (FILTER_TOKEN.lastIndex < expression.length) {
+    const match = FILTER_TOKEN.exec(expression);
+    if (!match) throw new UnreadableFilter();
+    tokens.push(match[1]!);
+  }
+  return tokens;
+}
+
+function evaluateFilter(tokens: string[], environment: CatalogEnvironment): boolean {
+  let at = 0;
+  const literal = (token: string | undefined): string | null => (token && /^['"]/.test(token) ? token.slice(1, -1) : null);
+
+  // A name this environment has a value for against a quoted string, written either way round.
+  const comparison = (): boolean => {
+    const left = tokens[at++];
+    const operator = tokens[at++];
+    const right = tokens[at++];
+    if (operator !== "==" && operator !== "!=") throw new UnreadableFilter();
+    const name = left?.startsWith("env.") ? left : right?.startsWith("env.") ? right : null;
+    const value = literal(name === left ? right : left);
+    if (!name || value === null) throw new UnreadableFilter();
+    let equal: boolean;
+    if (name === "env.channel") {
+      equal = value === environment.channel;
+    } else if (name === "env.appinfo.OS") {
+      // A desktop is only known not to be Android. Which desktop it is (WINNT, Darwin, Linux) is
+      // not something to guess at, so a gate that asks is one this file cannot answer.
+      if (value !== "Android") throw new UnreadableFilter();
+      equal = environment.os === "android";
+    } else {
+      throw new UnreadableFilter();
+    }
+    return operator === "==" ? equal : !equal;
+  };
+  const unary = (): boolean => {
+    if (tokens[at] === "!") {
+      at++;
+      return !unary();
+    }
+    if (tokens[at] === "(") {
+      at++;
+      const inner = either();
+      if (tokens[at++] !== ")") throw new UnreadableFilter();
+      return inner;
+    }
+    return comparison();
+  };
+  // Both sides are always read. A half that cannot be answered spoils the whole gate, whatever the
+  // other half says.
+  const both = (): boolean => {
+    let result = unary();
+    while (tokens[at] === "&&") {
+      at++;
+      const next = unary();
+      result = result && next;
+    }
+    return result;
+  };
+  const either = (): boolean => {
+    let result = both();
+    while (tokens[at] === "||") {
+      at++;
+      const next = both();
+      result = result || next;
+    }
+    return result;
+  };
+
+  const result = either();
+  if (at !== tokens.length) throw new UnreadableFilter();
+  return result;
+}
+
 export function matchesEnvironment(expression: string | undefined, environment: CatalogEnvironment): boolean {
   const trimmed = expression?.trim();
   if (!trimmed) return true;
-  const test = KNOWN_FILTERS.get(trimmed);
-  return test ? test(environment) : false;
+  // The gates in use are under a hundred characters. One far past that is not one of them, and
+  // reading it would mean nesting as deep as it is long.
+  if (trimmed.length > MAX_FILTER_LENGTH) return false;
+  try {
+    return evaluateFilter(filterTokens(trimmed), environment);
+  } catch (error) {
+    if (error instanceof UnreadableFilter) return false;
+    throw error;
+  }
 }
 
 export function catalogEnvironment(userAgent: string, experimental: boolean): CatalogEnvironment {
