@@ -6,6 +6,7 @@ import {
   MARKER_SELECTOR,
   HOLD_ATTRIBUTE,
   ID_ATTRIBUTE,
+  KEEP_ATTRIBUTE,
   PAD_ATTRIBUTE,
   PARAGRAPH_TAGS,
   TRANSLATION_CLASS,
@@ -672,13 +673,20 @@ function hideDuplicateFromScreenReaders(block: Element): void {
   if (!focusable) block.setAttribute("aria-hidden", "true");
 }
 
+// What a placeholder with no held node behind it stands for. A plain fragment says so on the
+// placeholder itself, since the engine may hand the placeholder back with nothing inside it.
+function keptText(placeholder: Element): string {
+  return placeholder.getAttribute(KEEP_ATTRIBUTE) ?? placeholder.textContent ?? "";
+}
+
 // The engine answers in HTML even for plain text, so an answer that came back with markup in it is
-// flattened rather than trusted.
-function plainText(html: string): string {
+// flattened rather than trusted. A tooltip, a label, a selection and a text box are all read here.
+export function plainText(html: string): string {
   if (!/[<&]/.test(html)) return html;
   const doc = parser.parseFromString(`<body>${html}</body>`, "text/html");
   // A glossary term travels in a `var`, and the engine drops the spaces around it.
   repairInlineSpacing(doc.body);
+  for (const placeholder of doc.body.querySelectorAll(`var[${KEEP_ATTRIBUTE}]`)) placeholder.textContent = keptText(placeholder);
   return doc.body.textContent ?? "";
 }
 
@@ -717,7 +725,7 @@ function parseFragment(html: string, holds: Hold[]): Node[] {
       placed.add(index);
       placeholder.replaceWith(copy);
     } else {
-      placeholder.replaceWith(doc.createTextNode(placeholder.textContent ?? ""));
+      placeholder.replaceWith(doc.createTextNode(keptText(placeholder)));
     }
   }
   // Nothing executable survives the trip. Scripts are inert in a parsed document already; strip

@@ -20,7 +20,7 @@ globals.NodeFilter = window.NodeFilter;
 
 const { compileGlossary, formatGlossary, parseGlossary, sanitizeGlossary, GLOSSARY_MAX_ENTRIES } = await import("../src/shared/glossary.ts");
 const { collectSegments, plainFragment, segmentFragment } = await import("../src/content/segmenter.ts");
-const { Renderer } = await import("../src/content/renderer.ts");
+const { Renderer, plainText } = await import("../src/content/renderer.ts");
 
 const replace = { displayMode: "replace" as const, showOriginalOnHover: false, targetLanguage: "en" };
 const bilingual = { displayMode: "bilingual" as const, showOriginalOnHover: false, targetLanguage: "en" };
@@ -135,6 +135,38 @@ test("tooltips and bare text carry the glossary too", () => {
   assert.equal(byId("i").getAttribute("alt"), "Front of the Main Square");
   // Without a glossary the fragment is plain escaped text, as before.
   assert.equal(segmentFragment(alt), "Fachada de la plaza mayor");
+});
+
+// Found while reproducing #2 (2026-12-07). The English to Japanese model hands a `var` back with
+// its tag and attributes intact and nothing inside it: "Visit <var …>Glossa</var>" came back as
+// "訪問<var …></var>". A unit puts its holds back from the page by number, so it never noticed, but
+// plain text had only the var's own text to go by.
+const emptied = (html: string) => html.replace(/(<var [^>]*>)[^<]*(<\/var>)/g, "$1$2");
+
+test("a term in a tooltip, a bare text, a selection or a text box survives an engine that empties its placeholder", () => {
+  window.document.body.innerHTML = `<div><img id="i" alt="Fachada de la plaza mayor" src="x.png"><p>Texto.</p>Visita la plaza mayor.<p id="after">Más texto.</p></div>`;
+  const compiled = glossary("plaza mayor = Main Square");
+  const segments = collectSegments(window.document.body as unknown as Element, { skipFormFields: true, glossary: compiled });
+  const alt = segments.find((segment) => segment.kind === "attribute");
+  const bare = segments.find((segment) => segment.kind === "text");
+  assert.ok(alt && bare, "the alt text or the bare text was not collected");
+
+  const altAnswer = emptied(engine(segmentFragment(alt, compiled), { "Fachada de la": "Front of the" }));
+  assert.match(altAnswer, /<var [^>]*><\/var>/, "the stand-in engine did not empty the placeholder");
+  const renderer = new Renderer();
+  renderer.apply(alt, altAnswer, bilingual);
+  assert.equal(byId("i").getAttribute("alt"), "Front of the Main Square");
+
+  renderer.apply(bare, emptied(engine(segmentFragment(bare, compiled), { "Visita la": "Visit the" })), replace);
+  assert.match(byId("after").parentElement?.textContent ?? "", /Visit the Main Square\./);
+
+  // A selection and a text box read the answer through the same function.
+  assert.equal(plainText(emptied(plainFragment("aprende rust hoy", glossary("rust = óxido")))), "aprende óxido hoy");
+  // A kept term, and one with the characters an attribute has to escape.
+  const awkward = glossary(`R&D "lab" <1>`);
+  assert.equal(plainText(emptied(plainFragment(`visita R&D "lab" <1> hoy`, awkward))), `visita R&D "lab" <1> hoy`);
+  // An engine that keeps the text is read the same way, and nothing is doubled.
+  assert.equal(plainText(plainFragment("aprende rust hoy", glossary("rust = óxido"))), "aprende óxido hoy");
 });
 
 // Found by the review of 2026-09-23.

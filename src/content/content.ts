@@ -15,7 +15,7 @@ import type {
 import { buildSample } from "./detect-sample.ts";
 import { OutputCache } from "./output-cache.ts";
 import { createScheduler, whenVisible } from "./scheduler.ts";
-import { Renderer, repairInlineSpacing, type RenderOptions } from "./renderer.ts";
+import { plainText, Renderer, type RenderOptions } from "./renderer.ts";
 import {
   collectFromNodes,
   collectSegments,
@@ -829,12 +829,11 @@ async function translateField(controller: Controller, target: string): Promise<v
   showPopover(t("fieldTranslated"), rect, false);
 }
 
-// The engine's answer for plain text, as plain text. A glossary term comes back in a `var` whose
-// surrounding spaces the engine dropped.
+// The engine's answer for plain text, as plain text, read the way a tooltip's answer is: a glossary
+// term comes back in a `var` whose surrounding spaces, and sometimes whose own text, the engine
+// dropped.
 function answerText(fragments: string[]): string {
-  const parsed = new DOMParser().parseFromString(`<body>${fragments.join("\n\n")}</body>`, "text/html");
-  repairInlineSpacing(parsed.body);
-  return parsed.body.textContent ?? "";
+  return fragments.map((fragment) => plainText(fragment)).join("\n\n");
 }
 
 // ---- selection ----

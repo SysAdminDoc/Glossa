@@ -145,6 +145,43 @@ test("inline code survives bilingual translation", () => {
   );
 });
 
+// What the English to Japanese model actually returns (probed 2026-12-07 while reproducing #2):
+// every placeholder's tag and number, and nothing inside it. The held element comes back from the
+// page by that number, so what the engine did with the inside does not matter.
+test("held code, kbd, samp and var come back whole from an engine that empties their placeholders", () => {
+  const original = "Pulsa <kbd>Ctrl</kbd> y ejecuta <code>npm install</code>, que imprime <samp>ok</samp> si <var>x</var> es válido en esta página.";
+  const body = load(`<p id="p">${original}</p>`);
+  const paragraph = body.querySelector("#p")!;
+  const [segment] = collectSegments(body, options);
+  assert.ok(segment && segment.kind === "element");
+  // The engine ends a sentence at a `code` or a `samp`, so none may reach it as itself.
+  assert.doesNotMatch(segment.html, /<(code|kbd|samp)\b/);
+  assert.equal(segment.holds.length, 4);
+  const answer =
+    'Press <var data-glossa-hold="0"></var> and run <var data-glossa-hold="1"></var>, which prints <var data-glossa-hold="2"></var> if <var data-glossa-hold="3"></var> is valid on this page.';
+  const translated = "Press Ctrl and run npm install, which prints ok if x is valid on this page.";
+
+  const renderer = new Renderer();
+  renderer.apply(segment, answer, { displayMode: "bilingual", showOriginalOnHover: false, targetLanguage: "en" });
+  const block = paragraph.querySelector("glossa-translation");
+  assert.ok(block, "no translation block was added");
+  assert.equal(block.textContent, translated);
+  assert.deepEqual(
+    Array.from(block.querySelectorAll("kbd, code, samp, var")).map((element) => element.outerHTML),
+    ["<kbd>Ctrl</kbd>", "<code>npm install</code>", "<samp>ok</samp>", "<var>x</var>"]
+  );
+  renderer.restoreAll();
+  assert.equal(paragraph.innerHTML, original);
+
+  const [again] = collectSegments(body, options);
+  assert.ok(again && again.kind === "element");
+  renderer.apply(again, answer, { displayMode: "replace", showOriginalOnHover: false, targetLanguage: "en" });
+  assert.equal(paragraph.textContent, translated);
+  assert.equal(paragraph.querySelector("code")?.textContent, "npm install");
+  renderer.restoreAll();
+  assert.equal(paragraph.innerHTML, original);
+});
+
 test("urls, email addresses and reference numbers become placeholders", () => {
   const body = load(
     `<p id="p">Escribe a <a href="#c">info@ejemplo.es</a> o visita https://ejemplo.es/ruta?x=1 con el expediente 2026123456 antes del 5 de mayo.</p>`

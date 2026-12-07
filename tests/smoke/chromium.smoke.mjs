@@ -198,7 +198,14 @@ try {
   const inlineCode = await page.$eval("main p code", (element) => element.textContent);
   assert(inlineCode === "npm install", "inline code was modified");
   const codeLine = await page.$eval("main p code", (element) => element.closest("p")?.querySelector("glossa-translation")?.textContent ?? "");
-  assert(/run\s+npm install\s+at/.test(codeLine), `spacing around inline code was lost: "${codeLine}"`);
+  // Inline code travels as a placeholder the engine never reads, so where it lands in the sentence
+  // is the model's choice. What is checked is that it came back whole, once, with a space on each
+  // side: the engine drops the spaces around anything it copies through.
+  assert(
+    /(?:^|\s)npm install(?:\s|$)/.test(codeLine) && codeLine.split("npm install").length === 2,
+    `inline code was lost or lost its spacing: "${codeLine}"`
+  );
+  console.info(`smoke: inline code line: ${codeLine.trim()}`);
 
   // Text inside a same-origin frame is text on the page. It has to be translated exactly once: a
   // broadcast that reaches the frame twice would leave two translations under one paragraph.

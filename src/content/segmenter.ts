@@ -794,9 +794,21 @@ export function segmentFragment(segment: Segment, glossary?: Glossary | null): s
   return segment.kind === "element" ? segment.html : plainFragment(segment.text, glossary);
 }
 
+// What a placeholder in plain text stands for. It rides in an attribute because the engine cannot be
+// trusted with the placeholder's body: the English to Japanese model hands a `var` back with its
+// tag and attributes intact and nothing inside it, wherever the var starts or ends the sentence
+// (measured 2026-12-07, with attribute values coming back byte for byte from three models). A unit
+// never notices, since it puts its holds back from the page by number. Plain text has no page node
+// to go back to, so the placeholder says what it is.
+export const KEEP_ATTRIBUTE = "data-glossa-keep";
+
+function escapeAttribute(text: string): string {
+  return escapeHtml(text).replace(/"/g, "&quot;");
+}
+
 // Plain text for the engine (a tooltip, a label, a selection), with each glossary term in a `var`
-// the engine copies through. The var already holds what the term becomes, and a hold number no
-// unit uses, so the renderer keeps its text. Urls and addresses are found too, only so that a term
+// the engine copies through. The var carries what the term becomes, and a hold number no unit
+// uses, so the renderer puts that text back. Urls and addresses are found too, only so that a term
 // inside one is left alone: `rust` in https://github.com/rust-lang/rust is part of the address.
 export function plainFragment(text: string, glossary?: Glossary | null): string {
   if (!hasGlossaryTerm(text, glossary)) return escapeHtml(text);
@@ -806,7 +818,8 @@ export function plainFragment(text: string, glossary?: Glossary | null): string 
     if (!term) continue;
     out += escapeHtml(text.slice(cursor, start));
     const pad = padSides(text, start, end);
-    out += `<var ${HOLD_ATTRIBUTE}="-1" ${PAD_ATTRIBUTE}="${pad}">${escapeHtml(replacement ?? text.slice(start, end))}</var>`;
+    const kept = replacement ?? text.slice(start, end);
+    out += `<var ${HOLD_ATTRIBUTE}="-1" ${PAD_ATTRIBUTE}="${pad}" ${KEEP_ATTRIBUTE}="${escapeAttribute(kept)}">${escapeHtml(kept)}</var>`;
     cursor = end;
   }
   return out + escapeHtml(text.slice(cursor));
