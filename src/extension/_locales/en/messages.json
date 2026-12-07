@@ -654,5 +654,29 @@
   "popupRestoredExcept": {
     "message": "Restored the original page. Blocks the page itself changed after translation stay as they are ($1).",
     "description": "Popup status after show original; $1 is a number of blocks"
+  },
+  "optionsAlwaysSection": {
+    "message": "Languages to always translate",
+    "description": "Section heading"
+  },
+  "optionsAlwaysHint": {
+    "message": "A page in one of these languages is translated as it loads, on any site without a \"Never\" rule. Telling a page's language means reading it, so adding one asks for access to all sites. The reading happens on this device and nothing leaves it.",
+    "description": "Under the heading; the quoted word is the rule option optionsRuleNever"
+  },
+  "optionsSelectAlwaysLanguage": {
+    "message": "Language to always translate",
+    "description": "Accessible name of the languages-to-always-translate select"
+  },
+  "optionsAlwaysWaiting": {
+    "message": "Glossa has no access to all sites, so these languages are not translated on their own yet.",
+    "description": "Shown under the list when the all-sites permission is missing"
+  },
+  "optionsAlwaysAllow": {
+    "message": "Allow access",
+    "description": "Button next to the line above; asks for the all-sites permission"
+  },
+  "optionsAlwaysNoAccessToast": {
+    "message": "Without access to all sites, pages are not translated by language on their own",
+    "description": "Toast after the all-sites permission was declined"
   }
 }

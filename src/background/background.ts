@@ -16,7 +16,7 @@ import {
   type TranslateResponse,
   type UiRequest
 } from "../shared/messages.ts";
-import { blockedReason, catalogMaxAgeMs, hostOf, loadSettings } from "../shared/settings.ts";
+import { autoTranslateTrigger, blockedReason, catalogMaxAgeMs, hostOf, isAlwaysTranslated, loadSettings } from "../shared/settings.ts";
 import { languageName } from "../shared/languages.ts";
 import { t } from "../shared/i18n.ts";
 import { EngineHost } from "../engine/engine-host.ts";
@@ -379,14 +379,16 @@ async function updateBadge(tabId: number, state: PageState): Promise<void> {
 
 // ---- automatic translation ----
 
-// A host with an "always" rule translates itself on load. Reading that page needs a host permission
-// for it, which is optional and granted from the options page, so nothing happens on a site the
-// user has not opted into. Detection runs first, so a page in a language they read is left alone.
+// A host with an "always" rule translates itself on load, and so does a page in a language the user
+// asked to always translate (#3). Reading that page needs a host permission for it, which is
+// optional and granted from the options page, so nothing happens on a site the user has not opted
+// into. Detection runs first, so a page in a language they read is left alone.
 async function maybeAutoTranslate(tabId: number, url: string | null): Promise<void> {
   if (!url || !/^https?:/.test(url)) return;
   const settings = await loadSettings();
   const host = hostOf(url);
-  if (!host || settings.siteRules[host] !== "always") return;
+  const trigger = autoTranslateTrigger(settings, url);
+  if (!host || !trigger) return;
   let allowed = false;
   try {
     // A match pattern carries no port, so the origin cannot be used as one: a page on
@@ -397,11 +399,30 @@ async function maybeAutoTranslate(tabId: number, url: string | null): Promise<vo
     allowed = false;
   }
   if (!allowed) return;
-  const status = await pageStatus(tabId);
-  if (status.blocked || !status.page.injected || status.page.translated || status.page.translating) return;
   // A language the user chose for this host by hand applies here too, and matters more here than in
   // the popup: there is no popup in this path to correct a bad guess.
-  await translatePage(tabId, undefined, settings.sourceLanguages[host]);
+  let source = settings.sourceLanguages[host];
+  if (trigger === "language") {
+    // Here the page's language is the whole question, so it is answered before anything else is
+    // asked: a page in some other language ends at this check, with no model looked up and the
+    // engine left asleep. The popup's order applies, a sure detection first and the language
+    // picked for the host by hand over a guess.
+    let page: PageState | undefined;
+    try {
+      await ensureContentScript(tabId);
+      page = await sendToTab<PageState>(tabId, { type: "glossa:page-command", command: "status" });
+    } catch {
+      return;
+    }
+    if (!page?.injected) return;
+    const language = page.confident ? page.detectedLanguage : (source ?? null);
+    if (!isAlwaysTranslated(settings, language, true)) return;
+    // A detection that sure needs no help, and each frame keeps its own.
+    if (page.confident) source = undefined;
+  }
+  const status = await pageStatus(tabId);
+  if (status.blocked || !status.page.injected || status.page.translated || status.page.translating) return;
+  await translatePage(tabId, undefined, source);
 }
 
 api.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {

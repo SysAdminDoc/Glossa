@@ -22,6 +22,9 @@ export interface Settings {
   siteRules: Record<string, SiteRule>;
   // Languages the user reads fluently. Pages in these languages are never offered for translation.
   neverTranslateLanguages: string[];
+  // Languages whose pages translate themselves as they load, on any site (#3). Like an "always"
+  // rule, it needs the optional all-sites permission to fire, and a "never" rule for a site wins.
+  alwaysTranslateLanguages: string[];
   // Never translate inside form fields, even when a rule matches.
   skipFormFields: boolean;
   // Refresh the model catalog at most this often. The catalog is the only periodic network call.
@@ -57,6 +60,7 @@ export function defaultSettings(uiLanguage?: string): Settings {
     selectionPopup: false,
     siteRules: {},
     neverTranslateLanguages: [target],
+    alwaysTranslateLanguages: [],
     skipFormFields: true,
     catalogRefreshHours: 24,
     sourceLanguages: {},
@@ -111,6 +115,10 @@ export function mergeSettings(stored: unknown, uiLanguage?: string): Settings {
       (value): value is string => typeof value === "string" && value.length > 0
     );
   }
+  if (Array.isArray(input.alwaysTranslateLanguages)) {
+    const codes = input.alwaysTranslateLanguages.filter((value): value is string => typeof value === "string" && value.length > 0);
+    out.alwaysTranslateLanguages = [...new Set(codes)];
+  }
   if (input.sourceLanguages && typeof input.sourceLanguages === "object") {
     const chosen: Record<string, string> = {};
     for (const [host, code] of Object.entries(input.sourceLanguages as Record<string, unknown>)) {
@@ -151,6 +159,35 @@ export function blockedReason(
     return t("blockedByKnownLanguage", languageName(detectedLanguage));
   }
   return null;
+}
+
+// Why a page that just loaded should be looked at for translating by itself, or null when it should
+// not. A rule for the site says more than a rule for a language, in both directions: "always" needs
+// no detection at all, and "never" keeps the page as it is whatever it is written in.
+export function autoTranslateTrigger(
+  settings: Pick<Settings, "siteRules" | "alwaysTranslateLanguages">,
+  url: string | null | undefined
+): "site" | "language" | null {
+  const host = hostOf(url);
+  if (!host) return null;
+  const rule = settings.siteRules[host];
+  if (rule === "never") return null;
+  if (rule === "always") return "site";
+  return settings.alwaysTranslateLanguages.length > 0 ? "language" : null;
+}
+
+// Whether a page in this language translates itself. The language has to be sure: this runs with
+// nobody looking at a popup that could correct a guess, and a page translated from the wrong
+// language is worse than one left alone. A language the user reads is left alone even when it is
+// on both lists, and so is the language being translated into.
+export function isAlwaysTranslated(
+  settings: Pick<Settings, "alwaysTranslateLanguages" | "neverTranslateLanguages" | "targetLanguage">,
+  language: string | null | undefined,
+  confident: boolean
+): boolean {
+  if (!language || !confident) return false;
+  if (language === settings.targetLanguage || settings.neverTranslateLanguages.includes(language)) return false;
+  return settings.alwaysTranslateLanguages.includes(language);
 }
 
 export function hostOf(url: string | null | undefined): string | null {

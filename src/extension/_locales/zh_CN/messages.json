@@ -499,5 +499,29 @@
   },
   "popupRestoredExcept": {
     "message": "已还原原始页面。翻译后被页面自身修改过的段落保持现状（$1 个）。"
+  },
+  "optionsAlwaysSection": {
+    "message": "总是翻译的语言",
+    "description": "Section heading"
+  },
+  "optionsAlwaysHint": {
+    "message": "这些语言的页面会在加载时自动翻译，设为“从不”的网站除外。判断页面语言需要读取页面，因此添加语言时会请求访问所有网站的权限。读取在本机完成，任何内容都不会离开本机。",
+    "description": "Under the heading; the quoted word is the rule option optionsRuleNever"
+  },
+  "optionsSelectAlwaysLanguage": {
+    "message": "总是翻译的语言",
+    "description": "Accessible name of the languages-to-always-translate select"
+  },
+  "optionsAlwaysWaiting": {
+    "message": "Glossa 没有访问所有网站的权限，因此这些语言暂时不会自动翻译。",
+    "description": "Shown under the list when the all-sites permission is missing"
+  },
+  "optionsAlwaysAllow": {
+    "message": "允许访问",
+    "description": "Button next to the line above; asks for the all-sites permission"
+  },
+  "optionsAlwaysNoAccessToast": {
+    "message": "没有所有网站的访问权限，页面无法按语言自动翻译",
+    "description": "Toast after the all-sites permission was declined"
   }
 }

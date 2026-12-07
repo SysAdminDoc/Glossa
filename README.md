@@ -52,6 +52,7 @@ Glossa takes the opposite approach. There is no cloud engine in the code at all,
 - Restores the original page without a reload.
 - Translates a selection from the context menu, and translates what you have typed into a text box from the same menu.
 - Per-site rules. Turn Glossa off for a host and it will not even look at its pages. List the languages you read and those pages are never offered.
+- Languages to always translate. Add one on the options page and a page in it is translated as it loads, on any site you haven't turned Glossa off for. It only acts when it's sure of the language.
 - A glossary on the options page. Put a product name or a term of art on a line and it's never translated. Write `term = translation` and every page, tooltip and selection uses your translation instead of the engine's.
 - Downloads each language model once (roughly 20 to 45 MB per direction), verifies it against Mozilla's published hashes, and keeps it on disk. You see the size before anything downloads and can delete models from the options page.
 - Can use Chrome's built-in translator instead (Chrome 138 or newer, on a desktop with 22 GB of free disk). It runs on your device too. Chrome fetches its language packs from Google the first time you click Translate for a pair, and Glossa sends nothing to Mozilla while it's selected. Bergamot stays the default, and Firefox doesn't offer the choice.
@@ -152,7 +153,9 @@ machine. It does nothing else.
   `storage.googleapis.com` for the model files themselves.
 - `<all_urls>` is optional and never requested at install. It is asked for, from a click, only when
   a user adds an "always translate" rule for a site, and only for that site, or when they point
-  Glossa at their own model mirror, and only for that host.
+  Glossa at their own model mirror, and only for that host. The one request for every site comes
+  when a user adds a language to always translate. Telling a page's language means reading it, so
+  that setting can't work with less, and the options page says so above the button.
 
 **About the model files.** The engine is a WebAssembly binary inside the package; it is never
 fetched at runtime. What is fetched is data: the language model files Mozilla publishes for its own

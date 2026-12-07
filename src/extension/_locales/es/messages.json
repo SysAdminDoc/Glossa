@@ -499,5 +499,29 @@
   },
   "popupRestoredExcept": {
     "message": "Se restauró la página original. Los bloques que la propia página cambió después de traducirlos se quedan como están ($1)."
+  },
+  "optionsAlwaysSection": {
+    "message": "Idiomas que se traducen siempre",
+    "description": "Section heading"
+  },
+  "optionsAlwaysHint": {
+    "message": "Una página en uno de estos idiomas se traduce al cargarse, en cualquier sitio sin la regla «Nunca». Para saber el idioma de una página hay que leerla, así que al añadir uno se pide acceso a todos los sitios. La lectura se hace en este dispositivo y nada sale de él.",
+    "description": "Under the heading; the quoted word is the rule option optionsRuleNever"
+  },
+  "optionsSelectAlwaysLanguage": {
+    "message": "Idioma que se traduce siempre",
+    "description": "Accessible name of the languages-to-always-translate select"
+  },
+  "optionsAlwaysWaiting": {
+    "message": "Glossa no tiene acceso a todos los sitios, así que estos idiomas todavía no se traducen por su cuenta.",
+    "description": "Shown under the list when the all-sites permission is missing"
+  },
+  "optionsAlwaysAllow": {
+    "message": "Permitir el acceso",
+    "description": "Button next to the line above; asks for the all-sites permission"
+  },
+  "optionsAlwaysNoAccessToast": {
+    "message": "Sin acceso a todos los sitios, las páginas no se traducen por idioma por su cuenta",
+    "description": "Toast after the all-sites permission was declined"
   }
 }

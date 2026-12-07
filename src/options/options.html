@@ -53,6 +53,20 @@
       </section>
 
       <section class="panel">
+        <h2 data-i18n="optionsAlwaysSection">Languages to always translate</h2>
+        <p class="hint" data-i18n="optionsAlwaysHint">A page in one of these languages is translated as it loads, on any site without a "Never" rule. Telling a page's language means reading it, so adding one asks for access to all sites. The reading happens on this device and nothing leaves it.</p>
+        <div class="chips" id="always-chips"></div>
+        <p class="hint warn" id="always-waiting" role="status" hidden>
+          <span data-i18n="optionsAlwaysWaiting">Glossa has no access to all sites, so these languages are not translated on their own yet.</span>
+          <button type="button" class="btn small" id="always-allow" data-i18n="optionsAlwaysAllow">Allow access</button>
+        </p>
+        <div class="inline-form">
+          <select id="always-add" aria-label="Language to always translate" data-i18n-attr="aria-label=optionsSelectAlwaysLanguage"></select>
+          <button type="button" class="btn" id="always-add-btn" data-i18n="optionsAdd">Add</button>
+        </div>
+      </section>
+
+      <section class="panel">
         <h2 data-i18n="optionsRulesSection">Site rules</h2>
         <p class="hint" data-i18n="optionsRulesHint">"Never" stops Glossa from touching a site. "Always" translates it on every visit, once you allow Glossa to read that site.</p>
         <table class="table" id="rules">

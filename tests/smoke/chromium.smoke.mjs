@@ -555,6 +555,56 @@ try {
   assert(/library/i.test(autoText), `automatic translation looks wrong: "${autoText}"`);
   await auto.close();
 
+  // A language to always translate does the same on a site with no rule of its own (#3).
+  const setAlways = (languages, siteRules) =>
+    worker.evaluate(
+      async ([list, rules]) => {
+        const stored = await chrome.storage.local.get("settings");
+        await chrome.storage.local.set({ settings: { ...stored.settings, siteRules: rules, alwaysTranslateLanguages: list } });
+      },
+      [languages, siteRules]
+    );
+  await setAlways(["es"], {});
+  const byLanguage = await context.newPage();
+  await byLanguage.goto(`http://127.0.0.1:${port}/es.html`, { waitUntil: "load" });
+  await byLanguage.waitForFunction(
+    () => (document.querySelector("#intro glossa-translation")?.textContent ?? "").length > 0,
+    null,
+    { timeout: 120_000 }
+  );
+  const byLanguageText = await byLanguage.$eval("#intro glossa-translation", (block) => block.textContent ?? "");
+  console.info(`smoke: a page in an always-translated language translated itself: ${byLanguageText.trim().slice(0, 80)}`);
+  assert(/library/i.test(byLanguageText), `translation by language looks wrong: "${byLanguageText}"`);
+  await byLanguage.close();
+
+  // A page in any other language is looked at and left exactly as it loaded, and so is one on a
+  // site with a "never" rule, which is not even looked at.
+  const untouched = async (label, wantInjected) => {
+    const quiet = await context.newPage();
+    const url = `http://127.0.0.1:${port}/es.html?${label}`;
+    await quiet.goto(url, { waitUntil: "load" });
+    // Long enough for the check to have run: the page that does translate starts well inside this.
+    await quiet.waitForTimeout(4000);
+    const state = await worker.evaluate(async (pageUrl) => {
+      const [tab] = await chrome.tabs.query({ url: pageUrl });
+      return tab?.id === undefined
+        ? null
+        : chrome.tabs.sendMessage(tab.id, { type: "glossa:page-command", command: "status" }, { frameId: 0 }).catch(() => null);
+    }, url);
+    const blocks = await quiet.evaluate(() => document.querySelectorAll("glossa-translation").length);
+    console.info(`smoke: ${label}: ${blocks} translations, content script ${state?.injected ? `in, page read as ${state.detectedLanguage}` : "not in"}`);
+    assert(blocks === 0, `${label}: the page was translated (${blocks} blocks)`);
+    assert(Boolean(state?.injected) === wantInjected, `${label}: the content script was ${state?.injected ? "" : "not "}injected`);
+    if (wantInjected) assert(state.detectedLanguage === "es" && !state.translating, `${label}: the page was not simply read: ${JSON.stringify(state)}`);
+    await quiet.close();
+  };
+  await setAlways(["fr"], {});
+  await untouched("another-language", true);
+  await setAlways(["es"], { "127.0.0.1": "never" });
+  await untouched("never-site", false);
+  // Back to what the rest of this run was written against.
+  await setAlways([], { "127.0.0.1": "always" });
+
   // A page with no prose must be reported as undetectable rather than guessed at. This is where
   // most wrong verdicts come from: a wall of numbers, dates and urls that CLD will happily label.
   const numbers = await context.newPage();

@@ -193,6 +193,12 @@ select, input[type="text"], textarea {
   gap: 8px;
 }
 
+/* Saved, but unable to act until a permission is given: a site rule, or the languages to always translate. */
+.warn { color: var(--warn); }
+
+#always-waiting { margin-top: 0; }
+#always-waiting .btn { margin-left: 6px; }
+
 .arrow { color: var(--muted); }
 
 .btn {

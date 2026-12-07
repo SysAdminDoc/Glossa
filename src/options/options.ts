@@ -72,6 +72,53 @@ function renderNever(): void {
   }
 }
 
+// Translating by language means telling the language of every page that loads, so it needs access
+// to all sites, and like a rule's permission that can be declined at the prompt or taken back later
+// from the browser's own extension page. The panel is the only place that can say so.
+const ALL_SITES = { origins: ["<all_urls>"] };
+
+async function allSitesAllowed(): Promise<boolean> {
+  try {
+    return await api.permissions.contains(ALL_SITES);
+  } catch {
+    return false;
+  }
+}
+
+// Has to be called from the click itself: the browser only shows the prompt for a user gesture, and
+// an await before it would spend the gesture.
+function requestAllSites(): Promise<boolean> {
+  return api.permissions.request(ALL_SITES).then(
+    (granted) => granted,
+    () => false
+  );
+}
+
+function renderAlways(): void {
+  const chips = $("always-chips");
+  chips.replaceChildren();
+  for (const code of settings.alwaysTranslateLanguages) {
+    const chip = document.createElement("span");
+    chip.className = "chip";
+    chip.textContent = languageName(code);
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.textContent = "×";
+    remove.setAttribute("aria-label", t("optionsRemoveLanguage", languageName(code)));
+    remove.addEventListener("click", () => {
+      void persist({ alwaysTranslateLanguages: settings.alwaysTranslateLanguages.filter((c) => c !== code) }).then(renderAlways);
+    });
+    chip.append(remove);
+    chips.append(chip);
+  }
+  const waiting = $("always-waiting");
+  waiting.hidden = true;
+  if (settings.alwaysTranslateLanguages.length === 0) return;
+  void allSitesAllowed().then((allowed) => {
+    waiting.hidden = allowed || settings.alwaysTranslateLanguages.length === 0;
+  });
+}
+
 // An "always" rule needs access to that site or it does nothing at all, and the permission can be
 // declined at the prompt or taken back later from the browser's own extension page. The table is
 // the only place that can say so.
@@ -242,9 +289,15 @@ async function init(): Promise<void> {
   $("version").textContent = `v${api.runtime.getManifest().version}`;
   settings = await loadSettings();
 
+  // The language translated into is never one to translate from, so it is not offered there.
+  const alwaysAdd = $<HTMLSelectElement>("always-add");
+  const fillAlways = (): void => {
+    fillLanguages(alwaysAdd, knownLanguageCodes().filter((code) => code !== settings.targetLanguage), alwaysAdd.value);
+  };
+
   const target = $<HTMLSelectElement>("target");
   fillLanguages(target, knownLanguageCodes(), settings.targetLanguage);
-  target.addEventListener("change", () => void persist({ targetLanguage: target.value }));
+  target.addEventListener("change", () => void persist({ targetLanguage: target.value }).then(fillAlways));
 
   // Chrome's own translator is offered only where this page can see it (Chrome 138 or later, on a
   // desktop), so Firefox never shows the choice. Someone who picked it keeps a way back, even if the
@@ -280,9 +333,41 @@ async function init(): Promise<void> {
   $("never-add-btn").addEventListener("click", () => {
     const code = neverAdd.value;
     if (!code || settings.neverTranslateLanguages.includes(code)) return;
-    void persist({ neverTranslateLanguages: [...settings.neverTranslateLanguages, code] }).then(renderNever);
+    // A language is read or it is translated, so adding it to one list takes it off the other.
+    void persist({
+      neverTranslateLanguages: [...settings.neverTranslateLanguages, code],
+      alwaysTranslateLanguages: settings.alwaysTranslateLanguages.filter((c) => c !== code)
+    }).then(() => {
+      renderNever();
+      renderAlways();
+    });
   });
   renderNever();
+
+  fillAlways();
+  const armAlways = (asked: Promise<boolean>): void => {
+    void asked.then((granted) => {
+      renderAlways();
+      if (!granted) toast(t("optionsAlwaysNoAccessToast"), "error");
+    });
+  };
+  $("always-add-btn").addEventListener("click", () => {
+    const code = alwaysAdd.value;
+    if (!code || settings.alwaysTranslateLanguages.includes(code)) return;
+    // Asked before the save, while this click still counts as the user's gesture. A refusal leaves
+    // the language on the list, inert, with the line under it saying why.
+    const asked = requestAllSites();
+    void persist({
+      alwaysTranslateLanguages: [...settings.alwaysTranslateLanguages, code],
+      neverTranslateLanguages: settings.neverTranslateLanguages.filter((c) => c !== code)
+    }).then(() => {
+      renderNever();
+      renderAlways();
+      armAlways(asked);
+    });
+  });
+  $("always-allow").addEventListener("click", () => armAlways(requestAllSites()));
+  renderAlways();
 
   // The browser words the durations, in the interface language and with its own plurals. Firefox
   // runs the engine in an event page it suspends about 30 seconds after the last event, whatever

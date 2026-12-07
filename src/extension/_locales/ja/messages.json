@@ -499,5 +499,29 @@
   },
   "popupRestoredExcept": {
     "message": "元のページに戻しました。翻訳後にページ自身が書き換えたブロックはそのままです（$1 個）。"
+  },
+  "optionsAlwaysSection": {
+    "message": "常に翻訳する言語",
+    "description": "Section heading"
+  },
+  "optionsAlwaysHint": {
+    "message": "これらの言語のページは、「翻訳しない」に設定したサイトを除き、読み込まれると自動で翻訳されます。ページの言語を判定するにはページを読む必要があるため、言語を追加するとすべてのサイトへのアクセス許可を求めます。読み取りはこの端末内で行われ、何も外部に送信されません。",
+    "description": "Under the heading; the quoted word is the rule option optionsRuleNever"
+  },
+  "optionsSelectAlwaysLanguage": {
+    "message": "常に翻訳する言語",
+    "description": "Accessible name of the languages-to-always-translate select"
+  },
+  "optionsAlwaysWaiting": {
+    "message": "Glossa にはすべてのサイトへのアクセス許可がないため、これらの言語はまだ自動では翻訳されません。",
+    "description": "Shown under the list when the all-sites permission is missing"
+  },
+  "optionsAlwaysAllow": {
+    "message": "アクセスを許可",
+    "description": "Button next to the line above; asks for the all-sites permission"
+  },
+  "optionsAlwaysNoAccessToast": {
+    "message": "すべてのサイトへのアクセスがないと、言語による自動翻訳はできません",
+    "description": "Toast after the all-sites permission was declined"
   }
 }
