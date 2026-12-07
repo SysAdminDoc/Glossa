@@ -32,6 +32,13 @@ Open work only. Items come from the 2026-09-10 research pass (see RESEARCH.md) a
   Acceptance: both advisories close and the unit suite passes on the new versions.
   Complexity: S
 
+- [ ] G-59 — Chrome engine: a pack Chrome never delivers leaves the page waiting with no error
+  Why: on Chrome 158, a profile that has never finished a Translator download gets its first one refused (NotSupportedError after about a minute) or never answered, whoever asks, a plain web page included. Through Glossa the offscreen document's create() then never settles, so the page sits with every block pending and nothing tells the reader. Once Chrome has finished one download, the whole path works: the popup hands over at 0% and the page is translated in seconds.
+  Evidence: release check on 2026-12-07 with Chrome 158.0.8127.89 headless. The chrome-engine smoke stalled six times in a row on fresh profiles, and warm-up downloads on fresh profiles were refused 7 of 9 times, from web pages and extension pages alike. The same smoke passed in 13 s on a profile with one finished download. Chrome 153 didn't do this in September. Playwright's default `--disable-component-update` also stops all component traffic (none at all in the net log), although the September runs passed with it.
+  Touches: src/engine/chrome-translator.ts (bound a claimed create() that reports nothing), src/engine/engine-host.ts, src/popup/popup.ts (say Chrome didn't deliver the pack and offer to try again), tests/smoke/chrome-engine.smoke.mjs (drop `--disable-component-update`, start from a profile that has finished a download)
+  Acceptance: a pack Chrome refuses or never delivers ends in a readable message within a few minutes, the popup offers to try again, and the chrome-engine smoke passes three runs in a row on Chrome 158 or later.
+  Complexity: M
+
 ## P3
 
 - [ ] G-15 — Optional self-hosted LibreTranslate endpoint
