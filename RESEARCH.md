@@ -1,186 +1,299 @@
 # Research — Glossa
-Date: 2026-09-10 — replaces all prior research.
+Date: 2026-12-24 — replaces all prior research.
 
 ## Executive Summary
 
-Glossa (v0.1.0, two commits, no tracker traffic) is a Chrome and Firefox MV3 extension that translates pages on-device with Mozilla's Bergamot WASM engine, using the Remote Settings catalog as hash authority and Mozilla's GCS model registry as the byte source for Chromium (the Mozilla CDN answers 406 to Chrome user agents). It already has the three properties no shipping competitor combines: no cloud code path, bilingual display under the original, and no host permission for websites. Both browser smokes pass. Its strongest current shape is a correct, small, honest core; its weakest is everything the smoke does not exercise. A behavioural probe on 2026-09-10 against the built extension found eight defects (inline-wrapped card grids duplicated whole, hidden-then-revealed and edited text left stale, re-rendered units never re-translated, same-origin iframes and attributes untranslated, URLs and emails mangled, per-element `lang` ignored), and the options page carries four controls whose settings nothing reads. Mozilla's own `translations-document.sys.mjs` is the reference implementation for every one of those gaps and is MPL-2.0, so the highest-value direction is to port its node-selection, mutation, priority, and merge techniques rather than invent them.
+Glossa is at v0.4.0 (released 2026-12-07, HEAD `6eef4b7`, nothing committed since). It's a Chrome 116+ and Firefox 142+ MV3 extension that translates pages on the device with Mozilla's Bergamot engine and Mozilla's models, and it can also use Chrome's own Translator API. Its strongest shape is still the combination nobody else ships: no cloud path at all, hash-checked Mozilla models, bilingual display, and 59 catalog languages. The tracker holds one open issue (#5, Wikipedia citations) and one open PR (#4, test-only dependency refresh), both from the same contributor.
 
-Top opportunities in priority order:
-1. Fix the DOM correctness defects the probe exposed (segmentation of inline wrappers, mutation coverage, re-translation guard, URL and email protection, per-element `lang`).
-2. Make every settings control act or remove it; the options page currently misleads.
-3. Add `data_collection_permissions` and strip Chrome-only code from the Firefox bundle; `web-ext lint` is otherwise clean.
-4. Evaluate catalog `filter_expression` so desktop gets the `base` builds Firefox desktop gets and nightly-only prereleases stay hidden.
-5. Attributes, iframes, and closed shadow roots (all reachable with existing APIs).
-6. Engine lifecycle: idle unload at 15 s like Firefox, worker restart on abort, per-session SIMD detection with a readable error.
-7. Accessibility of bilingual output (`lang` plus `dir` on every inserted node, duplicate-content policy, live announcements) and the release pipeline that does not exist yet.
+Two weak spots came out of this pass.
+
+The first is the engine. The Bergamot build Glossa pins (`vendor/bergamot/engine.lock.json`, wasm sha256 `f38ef807…`) is the exact binary in an open upstream report, mozilla/translations#1488. A model built after earlier translations in the same WebAssembly instance inherits a leftover value for an option that was never set. Then it either crashes with "memory access out of bounds" or quietly cuts sentences every 15 or so tokens. Glossa's worker builds models lazily into a running instance, so a reader who translates a second language pair in one session can get the broken model. When the crash does happen, nothing restarts the instance.
+
+The second is the inline-markup layer, where ordinary pages leak words, digits or layout:
+- Citation and footnote markers reach the engine as translatable markup (#5).
+- HTML comments are sent along with the unit.
+- IBANs and phone numbers are held only in fragments.
+- Engine HTML is filtered by a denylist before it's imported.
+
+The field has moved too. Immersive Translate (2026-11-13) and kiss-translator (2026-12-13) now offer on-device translation, and Edge's built-in on-device page translation is due in February 2027. Linguist, the closest Bergamot-based rival, made Google its default engine and added telemetry in v7.1.0. "On-device" alone no longer sets Glossa apart. What does is no cloud path, Mozilla's full model range and getting real pages right.
+
+Top opportunities, in order:
+1. Hold citation and footnote markers whole, once, with no added space (G-60). Fixes #5 and the same defect across MediaWiki articles.
+2. Build every model on a fresh engine instance until Mozilla ships a fixed engine (G-70). Removes the silent quality loss and the crash from #1488.
+3. Treat a WebAssembly trap as a dead engine, restart and retry once (G-71).
+4. Filter engine HTML with an allowlist of the unit's own markup (G-61). The Translator API draft says model output is untrusted markup.
+5. Hold whole IBANs, card numbers and international phone numbers (G-62). Firefox has an open report of an altered IBAN in webmail.
+6. Strip HTML comments before the engine sees them (G-64).
+7. Names and right-to-left direction for Filipino and Uyghur (G-63).
+8. Land PR #4. It closes G-58 and the `ws` advisory published 2026-12-01.
+9. Tell the reader when a page opts out of translation as a whole, instead of reporting it translated (G-72).
+10. A Chrome Web Store and Edge Add-ons listing (G-73). This one waits on the owner's yes.
 
 ## Product Map
 
-- Core workflows: translate the current tab (bilingual or replace), show original without reload, translate a selection from the context menu, manage downloaded models, per-site rules (collected, not yet enforced).
-- Personas: privacy-conscious readers who reject vendor translators; language learners who want the original kept; Brave, Firefox, and corporate users where cloud translation is blocked or slow; machines below Chrome's on-device Translator hardware gate (22 GB free disk, over 4 GB VRAM).
-- Platforms: Chromium 116+ (offscreen document hosts the engine worker), Firefox 128+ (event page hosts it). Firefox for Android needs the `gecko_android` manifest key and arm64 (WASM SIMD never shipped for arm32, Bugzilla 1625130).
-- Data flow: content script → background → engine worker; catalog from `translations-models-v2` (125 model records, 109 directed pairs, all English-pivoted, versions 3.0, 3.1, 3.0a1); engine binary bundled from `translations-wasm-v2` 4.0, still at upstream HEAD (`inference/BERGAMOT_VERSION` v0.6.0). Bytes from the Mozilla CDN (Firefox) or the GCS registry (Chromium). No other network.
+- **Core workflows:**
+  - Translate the tab, bilingual (a `glossa-translation` block under each unit) or replace (page elements reused by `data-glossa-id`).
+  - Show the original without a reload.
+  - Translate a selection, or a text field from the context menu.
+  - Always-translate and never-translate languages, plus per-site rules.
+  - Glossary.
+  - Model manager with a mirror setting.
+  - Optional Chrome Translator engine, hosted in the offscreen document.
+  - UI in de, en, es, fr, ja and zh_CN.
+- **Personas:**
+  - Privacy-minded readers who refuse cloud translators.
+  - Learners who keep the original in view.
+  - Users of Brave, Firefox or Edge, where the Google path is blocked or unwanted. Brave's own translator is a cloud service (Lingvanex, proxied), and Brave lets an enabled translation extension take over from it.
+  - Technical readers. The #5 reporter is one, and PR #2 and PR #4 came from contributors.
+- **Platforms:**
+  - Chromium 116+ (Chrome, Edge, Brave). Issue #5 confirms Bergamot runs on Brave for macOS.
+  - Firefox 142+ (`strict_min_version`, with `data_collection_permissions`).
+  - Firefox for Android is still open as G-17.
+- **Data flow:**
+  - Content script, then background, then engine worker.
+  - Catalog: `translations-models-v2`, 404 records over 59 languages, last changed 2026-10-06 (the Albanian, Belarusian, Azerbaijani, Filipino and Uyghur additions).
+  - Engine: `translations-wasm-v2` 4.0, bergamot-translator v0.6.0. The record is unchanged since 2025-10-14.
+  - Chromium fetches model bytes from the GCS registry, joined to the catalog by model hash.
+  - A newer catalog version of an installed pair changes its record ids, so `isPairInstalled` in `src/engine/model-store.ts` reports it as not installed and the next download replaces the old files.
+  - Nothing else goes over the network.
+- **Adoption (release asset downloads, 2026-12-24):**
+  - v0.4.0: Chrome zip 19, CRX 9, Firefox 5.
+  - v0.3.0: 37, 33, 22.
+  - The README says "Glossa is not in any store yet", and Chromium refuses a self-signed CRX downloaded from the web.
 
 ## Competitive Landscape
 
-- **Firefox built-in Translations** (reference, MPL-2.0). Learn: `nodeNeedsSubdividing` recursion with computed-display block detection (`translations-document.sys.mjs` L6624-6657), the tiered `isNodeHidden` ladder (L5997), `TRANSLATABLE_ATTRIBUTES` per-tag criteria map (L435), `data-moz-translations-id` stamping plus `merge()` reusing live nodes (L3060, L6261), the output-string `LRUCache` that refuses to resubmit its own output (L76, L268), four IntersectionObservers with P0-P7 scroll-direction priorities (L1164-1396, L3662), 25 ms write batching with the observer paused around writes (L348, L3449), `dir` propagation to list and table ancestors (L3310), 15 s engine idle timeout (`translations-engine.sys.mjs` L125), soft-hyphen stripping and CJK punctuation spacing in the worker. Avoid its open bugs: `translate="no"` on `<html>` and `<title>` ignored (Bugzilla 1842814, 1969828), `lang` left stale after translation (1901177), no completion announcement (1902352).
-- **Chrome and Edge built-in.** The page-translate UI still uses the Google Translate server (Chromium design doc); only detection is local. The on-device Translator API (Chrome 138, Edge 148) is Window-only, desktop-only, gated on 22 GB disk and 4 GB VRAM, and Mozilla's standards position on it is negative (mozilla/standards-positions #1015). Learn: Edge's per-pair `downloadprogress` monitor and model sharing across sites. Avoid: treating it as a baseline.
-- **Safari.** Apple's own document states page translation sends the full page text to Apple's servers. Not on-device.
-- **DeepL extension** (4M users). Paywalls full-page translation itself. Learn: rewrite and tone alternatives as the free hook. Avoid: its data disclosure list.
-- **Immersive Translate** (3M users, Pro $14.99/mo, Max $39.99/mo, token-metered). Learn: main-content detection, hover-a-paragraph, input-box translate, subtitle and PDF modes. Avoid: cloud-only, quota UX, the 2025-08 snapshot leak.
-- **Linguist** (BSD-3, strongest open-source privacy option). Learn: hash-verified downloads. Avoid: cloud default, single S3 model host, no bilingual view. Issue #603 (Bergamot silent on Brave) reproduced on plain Chrome and was partly user error from an unsupported pair with no error shown.
-- **kiss-translator** (GPL-3). Learn: dual inline design, per-URL rules. Avoid: tag loss on the LLM path (#835), zh-TW/zh-CN two-character compare (#708), observer desync after tab switch (#742), duplicate injection in iframes (#730).
-- **TWP** (MV2, 557k Firefox DAU) and **translatelocally-web-ext** (MV2). Learn: TWP's popup polish; as-you-type translation. Avoid: Svelte placeholder text-node wrapping (TWP #393), node-identity destruction on YouTube (#12), bfcache stale detection (#17), models lost on restart (#55).
-- **Simple Translate.** Avoid: selection firing a network request with no click (#228, passwords sent to Google), popup injected into TinyMCE and saved into published content (#342).
-- **Lingvanex.** Its Chrome page claims local translation while its extensions page says offline is not provided; the 2.12 MiB payload cannot hold models. A citable contradiction.
-- **TransOver and Mouse Tooltip Translator.** Learn: configurable hover delay for learners; tooltip translation inside PDFs.
-- **Local LLM tools** (NativeMind, offline-browser-translate, TranslateGemma wrappers). Quality within 1 to 2 COMET of DeepL needs 24B+ parameters (arXiv 2605.31452); WMT25 compression shows sub-3 GB models collapse. Not a Bergamot substitute in a browser.
+- **Firefox Translations (reference, MPL-2.0).**
+  - Firefox 158 added Albanian, Belarusian and Filipino. Firefox 160 (2026-11-10) changed nothing in translations.
+  - The trialML WebExtensions API (Firefox's ML inference API for extensions) is being removed: Bugzilla 2030520, patches attached 2026-12-02, fixed for 164. Extensions get no route into Firefox's engine.
+  - Its merge code admits two of the defects #5 shows. `translations-document.sys.mjs` says "The Translations Engine can sometimes duplicate HTML" and that elements get "duplicated by translation but then not given text content. This happens on Wikipedia articles".
+  - Its excluded tags don't include `SUP` or `CITE`.
+  - Open reports Glossa can get ahead of: comments in inline tags break alignment (Bugzilla 1908933), pages with several source languages (1952764), an IBAN, BIC and beneficiary name altered in webmail (2104219, filed 2026-12-10), a linked word repeated through a pivot (1844096).
+- **mozilla/translations (upstream engine and models).**
+  - #1488 (open): the engine defect described in the summary. Details under Reported Issues.
+  - #1489 (moved from Bugzilla 2094646 on 2026-11-18): the ro→en model invents words for Google Maps icon glyphs.
+  - #1473 (moved from Bugzilla 2074034): a string of digits corrupted ru→en.
+  - Training configs for `az` and `tl` were added 2026-10-28 ("next26"), and Hy-MT2 and HY-MT3 are being evaluated as teachers (#1486, #1497). Expect new and retrained models in the catalog.
+  - The README states, since 2026-08-13 (PR #1454), that "The model files are distributed under the MPL 2.0 license". Glossa's README already says the same.
+- **Chrome built-in Translator API.**
+  - Chrome stable was 159.0.8154.113 on 2026-12-17; 160 went to early stable on 2026-12-09. Chrome 160's release notes have no Translator change.
+  - `create()` that needs a download rejects with `NotAllowedError` without user activation, and every pair reports "downloadable" until a site has created a translator for it.
+  - `measureInputUsage()` and `translateStreaming()` exist. The API is `[Exposed=Window]`, so not in workers.
+  - The draft's §6.1 "Untrusted model output" says output "can include markup even when the input was plain text; the model does not sanitize its output and is not a security boundary".
+- **Edge.** Microsoft roadmap RM582260, "Private on-device translation for webpages": published 2026-12-04, in development, GA February 2027. It names Settings, downloadable language pairs and two admin policies (`TranslateEnabled`, `TranslationAllowedTypes`). No web or extension API is mentioned. Glossa's case on Edge will rest on bilingual display and Mozilla's model range.
+- **Linguist (translate-tools/linguist, BSD-3, 1,102 stars).** The closest rival: an open-source extension with Bergamot built in.
+  - v7.1.0 (2026-08-07) replaced the default translator with Google, added automatic fallback to another translator, and added telemetry ("does not collect any personal data or texts"). Fallback stays off for users who chose Bergamot.
+  - Its offline language list is still the old short one (#624, "Update languages list for offline translator", open; in #603 a user lists Bulgarian, Czech, English, Estonian, French, Polish and Spanish). Glossa covers 59.
+  - #623 (open, 2026-10-19): Bergamot translation hangs on Chromium, reproduced on Chrome and Helium.
+  - #591 (open): a site with `.notranslate` on the root element leaves the reader confused about why nothing translates. Glossa has the same gap (G-72).
+  - #612 (open): text in open shadow roots isn't translated. Glossa already walks open and closed roots.
+  - Learn: user-defined ignore selectors per site (v7.0.1), Netflix subtitles. Avoid: telemetry and cloud fallback in a product sold on privacy.
+- **TranslateLocally for the Browser (jelmervdl, MPL-2.0, 99 stars).** The earlier Bergamot extension, last pushed 2025-04-02. Its open requests (attributes #69, `lang` after translation #66, Firefox for Android #63) are things Glossa already does, apart from Android.
+- **Immersive Translate.**
+  - 1.35.2 (2026-11-13): "Local Translation" for Pro and Max members, using the browser's local translation.
+  - 1.36.7 preview (2026-12-24): saves bilingual pages for offline reading.
+  - #3498 (open) blames a following `sup` tag for a broken paragraph.
+  - #1179, bilingual subtitles on more video sites, has 18 thumbs-up and has been open since 2023-12-04.
+  - Learn: subtitles, saved pages. Avoid: membership gating of local translation.
+- **kiss-translator (GPL-3).**
+  - v2.2.0 (2026-11-09): local model hub, OCR, PDF and EPUB file translation, and a hover delay.
+  - v2.2.9 (2026-12-13): Hy-MT3 1.8B on WebGPU and WASM, plus a Lite build.
+  - v2.2.10 (2026-12-19): YouTube subtitle sentence splitting.
+  - Its default keep selector is `code, cite, math, .math, .MathJax`.
+- **read-frog.**
+  - v1.58.0 (2026-11-05): Bilibili subtitles. v1.64.0 (2026-12-01): an "Open in Read Frog" button over the Chrome and Edge PDF viewer. v1.71.0 (2026-12-23) is the latest.
+  - Its built-in Wikipedia rule excludes `.mw-editsection` and `.mw-cite-backlink`.
+  - #1169 (Firefox for Android support): 6 thumbs-up, 23 comments.
+- **TWP (Traduzir páginas web).** Has left `sup` untranslated since its #647, "The translation breaks the Wikipedia layout" (2023). `pageTranslator.js` carries the comment and the commented-out `"sup"`.
+- **ryanlq/offline-bilingual-translator** (created 2026-11-15, Apache-2.0, 0 stars). A new Bergamot bilingual clone with Tesseract.js OCR. It confirms the niche and isn't a threat yet.
+- **Lists and roundups.**
+  - pluja/awesome-privacy's "Text translation" section lists Apertium, LibreTranslate, Linguist and Softcatalà, not Glossa.
+  - browsers.to's 2026 translation roundup names Linguist the pick "if privacy or offline translation matters most" and describes it as collecting no personal data, which predates or misses v7.1.0's telemetry. Glossa isn't listed. Every ranked pick is a store install.
 
 ## Reported Issues
 
-Glossa's tracker has no issues, PRs, or discussions as of 2026-09-10. Defects below come from a local probe (a 20-case fixture run against `dist/chrome-smoke` on Chromium 153) and from `web-ext lint` on `dist/firefox`.
+**Glossa tracker (read 2026-12-24: 1 open issue, 1 open PR, 3 closed).**
+- **#5, open (2026-12-19). Wikipedia citations absorb translated prose.**
+  - Setup: Brave on macOS, en→ja, bilingual.
+  - 150 `sup.mw-ref.reference` elements with `white-space: nowrap` hold translated prose, which leaves gaps and horizontal overflow.
+  - The reporter's breakpoint shows the engine response already moves prose into `cite-bracket` spans, and returns citation `data-glossa-id="17"` twice.
+  - Marking `sup.reference, sup.mw-ref` as `translate="no"` before translating fixed every case.
+  - Root cause in Glossa: `HOLD_SELECTOR` in `src/content/segmenter.ts` holds `code, kbd, samp, var, [translate="no" i], .notranslate`, plus the uncommitted non-text classes, and no citation markup. So the citation's inner spans go to the engine as alignable tags.
+  - Live check, 2026-12-24, en.wikipedia.org/wiki/Genshin_Impact: 261 citation superscripts (Parsoid `sup.mw-ref.reference` and `sup.reference.nowrap`), 47 of 51 paragraphs carry citations, 3 paragraphs carry editor comments, one wrapping hidden prose.
+- **PR #4, open, mergeable (2026-12-18, head `c07e4a5`).**
+  - Upgrades happy-dom to 21.0.4, eslint to 10.15.0 and typescript-eslint to 8.76.0. The lockfile then resolves ws 8.23.2, brace-expansion 5.1.4, minimatch 11.0.13 and cross-spawn 7.1.2.
+  - The PR reports 244 unit tests passing.
+  - This is G-58's whole scope, plus the `ws` advisory that G-58 doesn't name.
+- **Closed:** #1 (Chinese models on Chromium) closed 2026-12-11, and its reporter wrote "I confirm" on 2026-12-19. #3 (always translate a language) closed 2026-12-11. PR #2 (empty inline code into Japanese) merged 2026-12-07.
 
-Verified bugs at HEAD `a6cce06`:
-- Inline wrapper with block descendants is treated as one unit: `<div id=cards><a><div>…</div></a></div>` sends the whole grid as HTML and bilingual mode appends a second copy of every card and anchor. `src/content/segmenter.ts` `isContainer` checks direct children tag names only.
-- `hidden` removed, `<details>` opened, text node edited, or `lang` flipped after translation: nothing happens, or a stale translation stays under new text. `src/content/content.ts` `startObserver` watches `childList` only; `checkVisibility` is evaluated once at collection.
-- An element the page re-renders in place keeps `data-glossa-unit` and is skipped forever (`shouldSkip`, `segmenter.ts` line 123).
-- Same-origin iframes untranslated: `ensureContentScript` in `background.ts` injects the top frame only.
-- `title`, `placeholder`, `alt`, `aria-*`, `<option>` labels, and `document.title` untranslated.
-- URL rendered as `https://example.com/ruta? x=1`; `nombre@ejemplo.com` became `name@example.com`. No protection for URLs, emails, or bare numbers (Bergamot renders bare digits as `5 5`, mozilla/translations #600).
-- An Arabic `lang="ar"` paragraph on a Spanish page was sent through the es→en route.
-- Case mismatch: `segmenter.ts` line 19 holds `[translate="no" i]`, `renderer.ts` line 62 repairs spacing with case-sensitive `[translate='no']`.
-- `web-ext lint`: `MISSING_DATA_COLLECTION_PERMISSIONS` (mandatory for new AMO submissions since 2025-11-03) and two `UNSUPPORTED_API` warnings because the Firefox bundle carries the Chrome offscreen calls.
-- Catalog: `filter_expression` is stored but never evaluated. Desktop picks the Android `base-memory` 3.1 record over the desktop `base` 3.0 record for en→ko, en→ru, ja→en, ko→en, zh-Hans→en; nightly-only 3.0a1 pairs (az, be, bs, nb, nn) are offered; `nn`, `az`, `be` have no display name in `src/shared/languages.ts`.
-- Settings persisted and never read: `siteRules`, `neverTranslateLanguages`, `selectionPopup`, `catalogRefreshHours`; `skipFormFields` is hardcoded `true` in `content.ts` lines 160 and 279.
+**Upstream reports that reach Glossa's engine or models.**
+- **mozilla/translations#1488, open (filed 2026-11-18).** "bergamot-translator WASM: 'memory access out of bounds' when translating with a model created after a long translation with another model (Chromium, Firefox)".
+  - Setup in the report: release v0.6.0, wasm sha256 `f38ef807636a7c994afedaab7ff8ffe0d590d21897f05139f747b80fd7bbe926`, `base-memory` es→en and en→fr, `max-length-break: 128`. Glossa's `engine.lock.json` pins the same hash and `bergamot.worker.ts` passes the same `max-length-break`.
+  - Steps: translate a long es→en sentence, then create the en→fr model, then translate "." with it. Deterministic, 3 of 3 in Chromium, Firefox and WebKit. Creating en→fr before the first translation doesn't trigger it.
+  - Cause (comment of 2026-12-05): the WASM constructor of `TextProcessor` never sets `maxLengthBreak_`, so a model built later reads whatever the heap holds. The commenter saw `16` in their own app, which cut sentences every 15 tokens ("l'année prochaine" became "the 'year next"), and `1` crashed the page. Setting it to 128 made output identical to a fresh engine. No fix PR yet (searched 2026-12-24).
+  - In Glossa: `bergamot.worker.ts` keeps models by pair (up to 3) and builds a missing one into the running instance on `load-route`. A pivot route after a direct one (es→en, then es→fr through English), a mixed-language page, or the options page's Download all build a model after earlier translations. `tests/smoke/memory.smoke.mjs` runs exactly that sequence and checks only heap size. Confidence: Verified (same binary), Likely (Glossa affected), Needs live validation (G-70's acceptance carries the reproduction).
+  - Separately, a trap inside `service.translate` is caught by the worker's `onmessage` and returned as an ordinary error. `EngineHost.translate` restarts only when the worker died (`workerDied`), so the broken instance keeps serving until the idle timer closes it (G-71).
+- **mozilla/translations#1489** (moved from Bugzilla 2094646): ro→en replaces Google Maps icon glyphs with invented words. Google Maps' page CSS defines `.google-symbols { font-family: 'Google Symbols' }` (fetched 2026-12-24). The uncommitted G-12 hold matches only `[class*="material-icons"], [class*="material-symbols"]`, so it would miss Maps.
+- **mozilla/translations#1473** (moved from Bugzilla 2074034): a string of digits corrupted ru→en. Supports G-62.
+- **mozilla/translations#1487:** en→ru corrupted text on ChatGPT pages in Firefox. A maintainer couldn't reproduce it, so no item.
 
-Feature demand with evidence: show original without reload and keep the original visible are the top-voted Firefox Translations bugs (1831768, 1846698; Glossa already does both); attribute translation (translatelocally #69, bergamot #314); download progress (Bugzilla 1836465); scattered pop-in of batches (translatelocally #26); per-URL language memory and auto-translate rules (linguist #38, #117, #527; kiss #516, #958); language mis-detection is the highest-volume live Firefox complaint (meta 2069562, five new bugs in the week before 2026-09-10).
+**Probes run for this pass (read-only, no repo code executed).**
+- A copy of `PROTECTED_PATTERN` from `src/content/segmenter.ts`, run on sample strings:
+  - `DE89 3704 0044 0532 0130 00` gives four separate holds and leaves `DE89` and `00` to the engine.
+  - `GB29 NWBK 6016 1331 9268 19` gives three holds. `ES9121000418450200051332` gives none.
+  - `+34 912 345 678` gives none, and `+1 (555) 123-4567` holds only `4567`.
+  - A spaced 16-digit card number becomes four unrelated holds.
+  - `v1.2.3` and ISO dates are held whole.
+- Mozilla registry census: seven catalog model records are missing from the registry by hash. Only az→en 3.1 is the newest version of its pair (G-56, unchanged since 2026-12-07). en↔tl 3.0 and en↔ug 3.1 are present.
+- Code read of `translatePage` in `src/content/content.ts`: with `translate="no"` or `.notranslate` on `<html>`, `collectSegments` returns nothing, and `controller.state.translated = controller.state.lastError === null || controller.state.blocksDone > 0` marks the page translated with 0 blocks and no message.
 
-Judged not actionable: Linguist #603 (never diagnosed, reporter absent); Brave service-worker inactivity after restart (brave-browser #45338, no root cause); Opera keeping MV2 (no Glossa impact).
+**Demand signals:**
+- Pages mixing languages without declaring them: Bugzilla 1952764, and a Hacker News comment (2026-07-20) naming Chrome's mixed-language detection as part of why that reader stays on Chrome.
+- Bilingual video subtitles: immersive #1179, read-frog v1.58.0, kiss v2.2.10.
+- Firefox for Android: read-frog #1169, TranslateLocally #63.
 
 ## Security, Privacy, and Reliability
 
-- The engine binary is bundled and hash-gated at build (`tools/build.mjs`), so the Chrome remote-code policy that names WASM does not apply; model weights are fetched as data. Residual store-review risk: no primary source rules on ML weights; pre-empt in listing notes.
-- Every downloaded file is verified against the catalog's decompressed hash (`src/engine/model-store.ts` `downloadRecord`). Cached bytes are not re-checked on load; a cheap size check would catch a truncated cache entry before it aborts the WASM.
-- Translated HTML is parsed inert and imported; scripts, `on*` handlers, and `javascript:` URLs are stripped (`src/content/renderer.ts` `parseFragment`). Trusted Types safe (YouTube enforces it; immersive-translate #4015 died on it).
-- The selection popover is appended to `document.documentElement`; simple-translate #342 shows a popup inserted inside an editor gets saved into content. The popover must never land inside a `contenteditable` host.
-- No SIMD detection: pre-SSE4 CPUs get `CompileError: Wasm SIMD unsupported` (bergamot #418); Chromium's "disable V8 optimizer" content setting also disables WASM (brave-browser #36187). Detect per session and never cache the result (Firefox 149 regression, Bugzilla 2019140).
-- Worker failure handling: any HTML parse error inside Bergamot aborts the whole service with no exception path (bergamot #316); `engine-host.ts` `onerror` rejects all pending calls and drops route state, with no restart or retry.
-- Downloads: no cancel, retry, resume, or single-flight lock; the popup and options page can start the same pair twice; `cdnRefusedAt` is remembered for seven days with no reset control.
-- Engine memory is never released: no idle unload, worker never terminated, offscreen document never closed. Firefox tears an engine down 15 s after last use.
-- Firefox stores the pathed GCS host permission as the bare host (`storage.googleapis.com/*`); a temporary install grants no host permissions at all; `permissions.request` must run synchronously inside a click handler.
-- `SharedArrayBuffer` is unavailable in Firefox extension pages (Bugzilla 1673477 reopened) and needs COOP/COEP manifest keys in Chrome; `WebAssembly.mozIntGemm` requires a system principal (`WasmFeatures.cpp`). Glossa will always be slower than Firefox's built-in translator; say so in the README.
-- Dependencies: 0 advisories on the lockfile (`npm audit`, 2026-09-10); happy-dom's five historical RCE-class CVEs are all below the 20.14.3 pin; TypeScript 7 is blocked by typescript-eslint's `<6.1.0` peer range (typescript-eslint #12518) until TS 7.1's programmatic API lands.
+- **Engine defect in the pinned binary (#1488).** Silent sentence chopping and crashes for models built after earlier work in one instance. Mitigation that needs no change to Mozilla's binary: build every model on a fresh instance (G-70), and restart on any trap (G-71). When Mozilla publishes a `translations-wasm-v2` record with the fix, bump `engine.lock.json` and drop the workaround.
+- **Engine output sanitising is a denylist** (`parseFragment` in `src/content/renderer.ts`). The fix is an allowlist built from the unit's own numbered markup (G-61). The Translator API draft (§6.1) says model output is untrusted markup, and the optional Chrome engine sends page HTML to that model. Specific gaps aren't listed in this public file.
+- **Number integrity.** Account and phone numbers are protected only in 4-digit fragments (probe above). The text between fragments goes through the same Mozilla models, and Firefox, which holds no digits at all, lost characters and digits in Bugzilla 2104219 and mozilla/translations#1473. Holding the whole run is G-62.
+- **Development-dependency advisories.** None of these packages ships in the extension. PR #4 resolves all five.
+
+  | Advisory | Package and range | Fixed in | Published |
+  |---|---|---|---|
+  | GHSA-834v-8h66-3h79 (high) | happy-dom >=17.0.0 <=21.0.3 | 21.0.4 | 2026-10-23 |
+  | GHSA-c8p4-j97h-3vg8 (high, SSRF through iframe and stylesheet loading while parsing HTML) | happy-dom <=20.14.6 | 21.0.0 | 2026-10-28 |
+  | GHSA-5fpq-26gf-qwcr (medium) | happy-dom <=20.14.5 | 20.14.6 | 2026-10-28 |
+  | GHSA-q2hr-2g5m-vwhr (medium) | brace-expansion >=4.0.0 <5.0.12 | 5.0.12 | 2026-09-29 |
+  | GHSA-37g9-w4hg-h9qr (high) | ws >=8.0.0 <8.23.0 | 8.23.0 | 2026-12-01 |
+
+  - The main lockfile has happy-dom 20.14.3, brace-expansion 5.0.9 and ws 8.21.3.
+  - happy-dom 21.0.0 (2026-10-11) "Disables CSS and IFrame loading by default". No unit test references a frame or stylesheet, but the suite run on PR #4 is the check.
+- **Chrome engine reliability.**
+  - A block over Chrome's input quota comes back empty with a "too long" notice (`describeFailure` in `src/engine/chrome-translator.ts`). `measureInputUsage()` would let the block be split instead (G-67).
+  - The first-download stall on fresh profiles is G-59.
+- **Privacy.** No change. Glossa sends nothing but model requests. A diagnostics report (G-68) must stay on the device: clipboard only, built on a click.
+- **Supply.** Model files are hash-checked against the catalog after download, and the model license is now stated upstream (MPL-2.0).
 
 ## Architecture Assessment
 
-- `src/content/segmenter.ts`: `isContainer` must recurse and use computed `display` like Firefox's `getIsBlockLike`; the `closest('[translate="no" i]')` fallback is dead code at the Chrome 116 and Firefox 128 floors since the `translate` IDL property shipped everywhere in March 2023.
-- `src/content/content.ts`: the observer needs `attributes` with an `attributeFilter` (`hidden`, `open`, `lang`, `dir`, plus translatable attributes), `characterData`, and a pause-around-own-writes guard; state should be keyed by node identity with the unit marker cleared when children are replaced.
-- `src/content/renderer.ts`: G-04's in-place approach should follow Firefox's id-stamping `merge()`, not engine alignments; bergamot #298 and #362 show alignments attach to tag-plus-token ranges and Bugzilla 1844096 shows pivot alignment duplicating linked words.
-- `src/engine/engine-host.ts`: lacks idle unload, worker restart, request cancellation (translatelocally #73: five hops, no `AbortSignal`), and per-session capability detection. `Response.getTranslatedSentence(i)` byte ranges exist in the v0.6.0 embind surface and would allow per-sentence progressive rendering.
-- `src/shared/catalog.ts`: evaluate `filter_expression` against a fixed environment; document the version ladder from `TranslationsParent.sys.mjs` L764-791.
-- `src/background/background.ts`: the Firefox bundle carries offscreen calls behind a runtime branch; an esbuild `define` per target would strip them and silence the linter.
-- Tests: no unit coverage for `model-store.ts` (406 fallback, hash mismatch, partial download) or `engine-host.ts`; the smoke asserts neither the hidden reveal nor a pivot route nor replace mode; `tests/compression.test.ts` asserts `zstdBackend() === "fzstd"` unconditionally and inverts the day Node adds zstd to `DecompressionStream`.
-- Docs: README omits the speed gap versus Firefox and the quality gap versus Google (Bergamot averages 4.0 COMET22 below Google across 105 Release pairs in Mozilla's eval DB and is never ahead; weakest pairs en-mr, en-hi, mr-en, en-ar, en-te, en-th). No CONTRIBUTING, SECURITY, or store privacy page.
+- **`src/engine/engine-host.ts` and `src/engine/bergamot.worker.ts`.**
+  - The host restarts only for a worker that died (`onerror`). A trap inside `service.translate` comes back as `{ ok: false }`, so the instance it poisoned stays in use. The worker should flag `RuntimeError` as fatal.
+  - Models are built lazily into a long-lived instance. Until #1488 is fixed upstream, the host has to know whether the instance has translated anything and start a fresh one before building a new model.
+- **`src/content/segmenter.ts`.**
+  - `HOLD_SELECTOR` decides what reaches the engine as opaque. The uncommitted working tree adds `NON_TEXT_SELECTOR` (MathJax, KaTeX, `math`, Material icon classes). Citation markers and `.google-symbols` belong there too.
+  - Element holds get no `data-glossa-pad`, so `repairInlineSpacing` in `renderer.ts` pads both sides whenever a letter touches. Text-run holds already record their pad sides (`PAD_ATTRIBUTE` in `protectText`).
+  - `serializeUnit` returns `element.innerHTML` on the fast path and `clone.innerHTML` otherwise, comments included either way.
+  - `PROTECTED_PATTERN` knows URLs, emails, dotted or dashed number groups and runs of 4+ digits. It has no IBAN, phone or card shape.
+- **`src/content/renderer.ts`.** `parseFragment` places a repeated hold placeholder as a second copy on purpose. Footnote markers need the opposite rule. `mergeLiveElements` keeps engine-invented elements as copies, which is what lets the allowlist (G-61) be the single gate.
+- **`src/content/content.ts`.** `translateByLanguage` groups units only by declared `lang`; undeclared blocks join the page's language. `translatePage` has no notion of a page that opted out as a whole.
+- **`src/shared/languages.ts`.** The static English `NAMES` table is deliberate (its header rejects `Intl.DisplayNames` for script-tagged codes). It lacks `tl` and `ug`, and `RTL` (ar, fa, he, ur) lacks `ug`. The options page builds its lists from `knownLanguageCodes()` (`fillLanguages` calls at `options.ts` lines 295, 299 and 332). `normalizeLanguageTag` in `catalog.ts` maps `iw` but not `fil`.
+- **Tests.**
+  - `tests/engine-host.test.ts` has no case for a worker that answers with a trap. `tests/bergamot-worker.test.ts` fakes Bergamot, so neither can see #1488; only a browser smoke can.
+  - `tests/segmenter.test.ts` "renderer strips scripts and event handlers from a translated fragment" covers only the denylist.
+  - The 11 uncommitted layout fixtures have no citation, footnote, HTML-comment or `.google-symbols` case.
+- **Toolchain.** TypeScript is pinned at 6.0.3. TypeScript 7.1.2 is out, but typescript-eslint 8.77.0 still declares `typescript >=4.8.4 <6.1.0`.
+- **Repository hygiene.** No `.github` directory, CONTRIBUTING or SECURITY file is tracked, while two outside contributors have sent PRs (G-74).
+- **Category coverage.** Accessibility: no new gap found; the axe smoke passed at the 2026-12-07 release. Multi-user: not applicable to a single-profile extension. Plugin ecosystem: no fit, the engine set is deliberately closed. Settings migration: no format change proposed.
 
 ## Rejected Ideas
 
-- WASM threads via SharedArrayBuffer: impossible in Firefox extension pages (Bugzilla 1673477), needs COOP/COEP keys in Chrome, and the shipped build is single-threaded anyway.
-- `WebAssembly.mozIntGemm`: system-principal only (`js/src/wasm/WasmFeatures.cpp`, Bugzilla 1746631).
-- fastText language identification (previous G-14): Firefox dropped fastText for in-tree CLD2 (Bugzilla 1861516); `browser.i18n.detectLanguage` already gives CLD2 on both browsers; the `translations-identification-models` record is a 2023 leftover.
-- Quality estimation scores: no `getQualityScores` in the v0.6.0 embind surface; Firefox ships `qualityScores: false`; bergamot #361 shows the scores are wrong with `skip-cost`.
-- Native `DecompressionStream("zstd")`: not in the WHATWG spec; Firefox pref off on every channel; keep fzstd.
-- Engine alignment as the basis for in-place rendering: bergamot #298, #362; Bugzilla 1844096.
-- Find-bar eager mode (Firefox L1703): extensions cannot observe the find bar.
-- Local LLM engines in-extension: no sub-1B model closes the gap (TranslateGemma's smallest is 4B; WMT25 compression findings).
-- Chrome Translator API as baseline: Window-only, desktop-only, 22 GB disk and 4 GB VRAM gate; it stays an opt-in second engine (G-06).
-- Keyboard shortcuts (linguist #117, kiss #516 requests): house rule, click-only controls.
-- Telemetry or crash reporting for observability: contradicts the product promise; readable local error copy (G-28) and the options page's model list are the diagnostics surface.
-- Multi-user or sync features: a single-profile browser extension; settings stay in `storage.local` by design.
+- **Local LLM engine in the extension** (kiss-translator's Hy-MT3 1.8B on WebGPU and WASM). The weights are far larger than Bergamot's ~25 MB and come from hosts outside Mozilla's catalog and registry, which breaks the "only Mozilla's hosts" promise.
+- **Image OCR** (Tesseract.js in kiss-translator and ryanlq's clone). Needs traineddata from a non-Mozilla host.
+- **Saving bilingual pages for offline reading** (Immersive 1.36.7 preview). A reader can print the translated page.
+- **Cloud fallback when the offline engine fails** (Linguist v7.1.0). Contradicts the no-cloud promise.
+- **Setting `maxLengthBreak_` from JavaScript after each model is built** (the diagnostic in #1488's thread). Depends on the binary's memory layout and isn't a supported API. The fresh-instance workaround (G-70) needs neither.
+- **Building bergamot-translator ourselves with the fix.** Breaks the hash pin against Mozilla's Remote Settings record and the byte-for-byte source archive. Wait for Mozilla's record.
+- **Firefox trialML or an engine bridge.** Firefox is removing the trialML WebExtensions API (Bugzilla 2030520, fixed for 164).
+- **Still rejected, unchanged since 2026-09-10:** fastText identification, WASM threads, `mozIntGemm` and quality scores.
+- **Native `DecompressionStream("zstd")`.** Still off by default in Firefox and absent in Chrome; keep fzstd.
+- **TypeScript 7 now.** typescript-eslint 8.77.0 caps TypeScript below 6.1.0.
+- **Keyboard shortcuts and confirmation prompts** (requested in competitor trackers). Owner rule: click-only controls, immediate action plus a toast.
+- **Telemetry or remote error reporting.** Contradicts the product promise; G-68 is the local alternative.
 
 ## Sources
 
-Reference implementation
-- https://github.com/mozilla-firefox/firefox/blob/main/toolkit/components/translations/content/translations-document.sys.mjs
-- https://github.com/mozilla-firefox/firefox/blob/main/toolkit/components/translations/content/translations-engine.sys.mjs
-- https://github.com/mozilla-firefox/firefox/blob/main/toolkit/components/translations/content/translations-engine.worker.js
-- https://github.com/mozilla-firefox/firefox/blob/main/toolkit/components/translations/actors/TranslationsParent.sys.mjs
-- https://github.com/mozilla-firefox/firefox/blob/main/toolkit/components/translations/docs/resources/01_overview.md
-- https://github.com/mozilla/translations/tree/main/inference/wasm/bindings
+Glossa
+- https://github.com/SysAdminDoc/Glossa
+- https://github.com/SysAdminDoc/Glossa/issues/5
+- https://github.com/SysAdminDoc/Glossa/pull/4
+- https://github.com/SysAdminDoc/Glossa/issues/1
+- https://github.com/SysAdminDoc/Glossa/issues/3
+- https://github.com/SysAdminDoc/Glossa/releases
 
-Catalog, models, quality
+Mozilla engine, catalog and models
+- https://github.com/mozilla/translations/issues/1488
+- https://github.com/mozilla/translations/issues/1489
+- https://github.com/mozilla/translations/issues/1473
+- https://github.com/mozilla/translations/issues/1487
+- https://github.com/mozilla/translations/issues/1434
+- https://github.com/mozilla/translations/pull/1454
+- https://github.com/mozilla/translations/issues/1497
+- https://github.com/mozilla/translations/commits/main
 - https://firefox.settings.services.mozilla.com/v1/buckets/main/collections/translations-models-v2/records
 - https://firefox.settings.services.mozilla.com/v1/buckets/main/collections/translations-wasm-v2/records
 - https://storage.googleapis.com/moz-fx-translations-data--303e-prod-translations-data/db/models.json
-- https://storage.googleapis.com/moz-fx-translations-data--303e-prod-translations-data/db/db.sqlite
-- https://mozilla.github.io/translations/final-evals/
-- https://arxiv.org/html/2605.31452v1
-- https://www2.statmt.org/wmt25/model-compression.html
+- https://raw.githubusercontent.com/mozilla-firefox/firefox/main/toolkit/components/translations/content/translations-document.sys.mjs
+- https://www.firefox.com/en-US/firefox/158.0/releasenotes/
+- https://www.firefox.com/en-US/firefox/160.0/releasenotes/
 
-Platform and store policy
-- https://developer.chrome.com/docs/extensions/reference/api/offscreen
-- https://developer.chrome.com/docs/extensions/develop/concepts/service-workers/lifecycle
-- https://developer.chrome.com/docs/extensions/develop/migrate/remote-hosted-code
-- https://developer.chrome.com/docs/webstore/program-policies/privacy
-- https://developer.chrome.com/blog/cws-policy-updates-2026
-- https://developer.chrome.com/docs/extensions/develop/concepts/cross-origin-isolation
-- https://developer.chrome.com/docs/ai/translator-api
-- https://webmachinelearning.github.io/translation-api/
-- https://github.com/mozilla/standards-positions/issues/1015
-- https://extensionworkshop.com/documentation/develop/manifest-v3-migration-guide/
-- https://extensionworkshop.com/documentation/develop/firefox-builtin-data-consent/
-- https://blog.mozilla.org/addons/2025/10/23/data-collection-consent-changes-for-new-firefox-extensions/
-- https://extensionworkshop.com/documentation/publish/source-code-submission/
-- https://extensionworkshop.com/documentation/develop/developing-extensions-for-firefox-for-android/
-- https://github.com/mozilla/addons-linter/blob/master/src/const.js
-- https://github.com/mozilla-firefox/firefox/blob/main/toolkit/components/extensions/parent/ext-backgroundPage.js
-- https://searchfox.org/firefox-main/source/toolkit/components/extensions/parent/ext-i18n.js
-- https://bugzilla.mozilla.org/show_bug.cgi?id=1861516
-- https://bugzilla.mozilla.org/show_bug.cgi?id=1673477
-- https://bugzilla.mozilla.org/show_bug.cgi?id=1625130
-- https://raw.githubusercontent.com/mozilla-firefox/firefox/main/js/src/wasm/WasmFeatures.cpp
-- https://compression.spec.whatwg.org/
-- https://github.com/mdn/browser-compat-data/blob/main/api/DecompressionStream.json
-- https://html.spec.whatwg.org/multipage/dom.html#the-translate-attribute
-- https://playwright.dev/docs/chrome-extensions
-- https://github.com/typescript-eslint/typescript-eslint/issues/12518
-- https://github.com/advisories/GHSA-6q6h-j7hj-3r64
-
-Competitor trackers and Bugzilla
-- https://github.com/translate-tools/linguist/issues/603
-- https://github.com/fishjar/kiss-translator/issues/730
-- https://github.com/FilipePS/Traduzir-paginas-web/issues/393
-- https://github.com/jelmervdl/translatelocally-web-ext/issues/69
-- https://github.com/jelmervdl/translatelocally-web-ext/issues/17
-- https://github.com/sienori/simple-translate/issues/342
-- https://github.com/browsermt/bergamot-translator/issues/316
-- https://github.com/browsermt/bergamot-translator/issues/418
-- https://github.com/browsermt/bergamot-translator/issues/298
-- https://github.com/browsermt/bergamot-translator/issues/337
-- https://github.com/mozilla/translations/issues/945
-- https://github.com/mozilla/translations/issues/600
-- https://bugzilla.mozilla.org/rest/bug?product=Firefox&component=Translations&resolution=---
+Bugzilla
+- https://bugzilla.mozilla.org/show_bug.cgi?id=2104219
+- https://bugzilla.mozilla.org/show_bug.cgi?id=2094646
+- https://bugzilla.mozilla.org/show_bug.cgi?id=2074034
+- https://bugzilla.mozilla.org/show_bug.cgi?id=1908933
+- https://bugzilla.mozilla.org/show_bug.cgi?id=1952764
 - https://bugzilla.mozilla.org/show_bug.cgi?id=1844096
-- https://bugzilla.mozilla.org/show_bug.cgi?id=1901177
-- https://bugzilla.mozilla.org/show_bug.cgi?id=1902352
-- https://bugzilla.mozilla.org/show_bug.cgi?id=2019140
-- https://bugzilla.mozilla.org/show_bug.cgi?id=2069562
-- https://github.com/brave/brave-browser/issues/36187
+- https://bugzilla.mozilla.org/show_bug.cgi?id=2030520
 
-Commercial and adjacent
-- https://www.chromium.org/developers/design-documents/translate/
-- https://learn.microsoft.com/en-us/microsoft-edge/web-platform/translator-api
-- https://support.apple.com/guide/safari/webpage-translation-in-safari-on-mac-ibrw6ea421e3/mac
-- https://www.deepl.com/en/chrome-extension
-- https://immersivetranslate.com/docs/MEMBERSHIP-TERMS/
-- https://lingvanex.com/products/all-extensions/
-- https://github.com/mozilla/readability
-- https://www.w3.org/WAI/WCAG22/Understanding/focus-not-obscured-minimum.html
-- https://www.wcag.com/developers/3-1-2-language-of-parts/
-- https://github.com/kiwix/kiwix-android/issues/2093
+Platform and standards
+- https://webmachinelearning.github.io/translation-api/
+- https://developer.chrome.com/docs/ai/translator-api
+- https://chromiumdash.appspot.com/fetch_releases?channel=Stable&platform=Windows&num=4
+- https://chromestatus.com/release-notes/160
+- https://chromereleases.googleblog.com/2026/12/early-stable-update-for-desktop_01645175185.html
+- https://mc.merill.net/message/RM582260
+- https://www.w3.org/TR/dpub-aria-1.1/
+- https://en.wikipedia.org/wiki/Genshin_Impact
+- https://www.google.com/maps
+
+Dependencies and advisories
+- https://github.com/advisories/GHSA-834v-8h66-3h79
+- https://github.com/advisories/GHSA-c8p4-j97h-3vg8
+- https://github.com/advisories/GHSA-5fpq-26gf-qwcr
+- https://github.com/advisories/GHSA-q2hr-2g5m-vwhr
+- https://github.com/advisories/GHSA-37g9-w4hg-h9qr
+- https://github.com/capricorn86/happy-dom/releases/tag/v21.0.0
+- https://registry.npmjs.org/typescript-eslint/latest
+- https://registry.npmjs.org/typescript/latest
+
+Competitors
+- https://github.com/translate-tools/linguist/releases/tag/v7.1.0
+- https://github.com/translate-tools/linguist/issues/623
+- https://github.com/translate-tools/linguist/issues/624
+- https://github.com/translate-tools/linguist/issues/603
+- https://github.com/translate-tools/linguist/issues/591
+- https://github.com/translate-tools/linguist/issues/612
+- https://github.com/jelmervdl/translatelocally-web-ext/issues
+- https://support.brave.app/hc/en-us/articles/8963107404813-How-do-I-use-Brave-Translate
+- https://raw.githubusercontent.com/FilipePS/Traduzir-paginas-web/master/src/contentScript/pageTranslator.js
+- https://github.com/FilipePS/Traduzir-paginas-web/issues/647
+- https://raw.githubusercontent.com/mengxi-ream/read-frog/main/src/utils/site-rules/built-in/rules.json
+- https://github.com/mengxi-ream/read-frog/releases
+- https://github.com/mengxi-ream/read-frog/issues/1169
+- https://raw.githubusercontent.com/fishjar/kiss-translator/master/src/config/rules.js
+- https://github.com/fishjar/kiss-translator/releases
+- https://github.com/immersive-translate/immersive-translate/issues/3498
+- https://github.com/immersive-translate/immersive-translate/issues/1179
+- https://immersivetranslate.com/docs/CHANGELOG/
+- https://github.com/ryanlq/offline-bilingual-translator
+
+Community and lists
+- https://news.ycombinator.com/item?id=48985260
+- https://github.com/pluja/awesome-privacy
+- https://browsers.to/extensions/translation
 
 ## Open Questions
 
-- Answered 2026-09-10 on Chrome 152 (headless, CDP-loaded extension): yes, the offscreen document gets `Translator`. Its availability is per origin, and the extension origin reports "available" once any extension page (the popup, from a click) has created a translator for the pair. After that the offscreen document creates one with no gesture, and HTML fragments come back with their inline tags, attributes and entities intact. A content script is the wrong host: it answers for the page's origin, which keeps reporting "downloadable" and throws NotAllowedError without a gesture in the page. G-06 shipped on that design.
-- Does a signed (non-temporary) Firefox install on 128 ESR grant the manifest host permissions at install, and does the GCS pattern widen there too? Needs the signed build from G-05.
-- Does Brave with default shields load the engine, and does the "disable V8 optimizer" content setting explain Linguist #603? Needs a Brave smoke run.
-- Will AMO or Chrome Web Store reviewers treat runtime-fetched model weights as remote code? No primary source answers it; only a submission does.
+- **Store listing (G-73).** Recommend: publish Glossa to the Chrome Web Store and Edge Add-ons under the existing publisher account, because a store install is the only permanent, auto-updating install a Chromium user can get (the README's own CRX note), every extension in the 2026 roundups is a store install, and the README already carries a section written for store reviewers. Risk: review of the model downloads, which that section already answers (models are data, hash-checked). Fallback if the answer is no: keep the release ZIP and say in the README why there's no store version.
+- **Signed Firefox build (G-05).** Still blocked on an AMO API key, which needs the owner to pick a Mozilla account and accept the distribution agreement (`Roadmap_Blocked.md`). Recommend: create the key and sign the next release unlisted, because temporary add-ons vanish on restart and the package already lints clean and rebuilds byte for byte. Fallback: keep the temporary-install instructions.
