@@ -1,5 +1,5 @@
 import type { RouteStatus } from "../shared/messages.ts";
-import type { TranslatorConstructor, TranslatorCreateOptions, TranslatorInstance } from "../shared/translator.d.ts";
+import type { TranslatorConstructor, TranslatorInstance } from "../shared/translator.d.ts";
 
 // Chrome's on-device Translator (Chrome 138+) as a second engine, opted into from the settings.
 // It runs in the offscreen document next to Bergamot: that is a Window on the extension's own origin,
@@ -17,6 +17,76 @@ import type { TranslatorConstructor, TranslatorCreateOptions, TranslatorInstance
 export const CHROME_NEEDS_DOWNLOAD = "glossa:chrome-needs-download";
 export const CHROME_UNAVAILABLE = "glossa:chrome-unavailable";
 export const CHROME_TOO_LONG = "glossa:chrome-too-long";
+export const CHROME_PACK_UNDELIVERED = "glossa:chrome-pack-undelivered";
+
+// How long a pack download may go without a word from Chrome before it counts as lost. On a profile
+// that has never finished a Translator download, Chrome 158 refuses the first one after about a
+// minute (NotSupportedError) or never answers at all, whoever asks (release check, 2026-12-07: six
+// stalled smokes in a row, 7 of 9 warm-up downloads refused). A download that is really coming
+// reports progress, and every report starts the wait over.
+export const PACK_STALL_MS = 180_000;
+
+// Chrome's create(), bounded, so a pack Chrome never delivers ends in an error the reader can act
+// on instead of a page that waits forever. A NotSupportedError for a pair Chrome still offers is the
+// same refusal: an unsupported pair says "unavailable" before anyone asks for it.
+export function createTranslator(
+  api: TranslatorConstructor,
+  languages: { sourceLanguage: string; targetLanguage: string },
+  progress: ((fraction: number) => void) | null,
+  stallMs: number = PACK_STALL_MS
+): Promise<TranslatorInstance> {
+  return new Promise<TranslatorInstance>((resolve, reject) => {
+    const controller = new AbortController();
+    let settled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const settle = (finish: () => void) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      finish();
+    };
+    const arm = () => {
+      if (settled) return;
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        if (settled) return;
+        settle(() => reject(new Error(CHROME_PACK_UNDELIVERED)));
+        controller.abort();
+      }, stallMs);
+    };
+    arm();
+    api
+      .create({
+        ...languages,
+        signal: controller.signal,
+        monitor: (monitor) =>
+          monitor.addEventListener("downloadprogress", (event) => {
+            arm();
+            progress?.(event.loaded);
+          })
+      })
+      .then(
+        (translator) => {
+          if (settled) translator.destroy();
+          else settle(() => resolve(translator));
+        },
+        async (error: unknown) => {
+          if (settled) return;
+          const refused = (error as { name?: unknown } | null)?.name === "NotSupportedError" && (await stillOffered(api, languages));
+          settle(() => reject(refused ? new Error(CHROME_PACK_UNDELIVERED) : error));
+        }
+      );
+  });
+}
+
+async function stillOffered(api: TranslatorConstructor, languages: { sourceLanguage: string; targetLanguage: string }): Promise<boolean> {
+  try {
+    const availability = await api.availability(languages);
+    return availability === "downloadable" || availability === "downloading";
+  } catch {
+    return false;
+  }
+}
 
 function describeFailure(error: unknown): Error {
   const name = (error as { name?: unknown } | null)?.name;
@@ -39,6 +109,12 @@ export class ChromeEngine {
   private readonly translators = new Map<string, Promise<TranslatorInstance>>();
   // Translators a claim can hand out as they are: started with the user's click, or already made.
   private readonly usable = new WeakSet<Promise<TranslatorInstance>>();
+
+  private readonly stallMs: number;
+
+  constructor(stallMs: number = PACK_STALL_MS) {
+    this.stallMs = stallMs;
+  }
 
   // Start the pack download here, in the document that outlives the popup. Without it, a popup
   // closed mid-download leaves this document with a pack it cannot open: create() refuses without a
@@ -126,11 +202,7 @@ export class ChromeEngine {
     const key = `${sourceLanguage}->${targetLanguage}`;
     const api = translatorApi();
     if (!api) return Promise.reject(new Error(CHROME_UNAVAILABLE));
-    const options: TranslatorCreateOptions = { sourceLanguage, targetLanguage };
-    if (progress) {
-      options.monitor = (monitor) => monitor.addEventListener("downloadprogress", (event) => progress(event.loaded));
-    }
-    const created: Promise<TranslatorInstance> = api.create(options).then(
+    const created: Promise<TranslatorInstance> = createTranslator(api, { sourceLanguage, targetLanguage }, progress, this.stallMs).then(
       (translator) => {
         this.usable.add(created);
         return translator;

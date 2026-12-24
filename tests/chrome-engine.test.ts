@@ -34,6 +34,8 @@ globals.__GLOSSA_HAS_OFFSCREEN__ = true;
 // What the fake Translator knows. A pair missing here is one Chrome has no pack for.
 const availability = new Map<string, string>();
 const created: string[] = [];
+// The abort signal each create() was handed.
+const signals: AbortSignal[] = [];
 let destroyed = 0;
 // Whether the document holds the user's click, which a message from the clicked popup brings to it.
 let clicked = false;
@@ -54,9 +56,20 @@ type Monitor = (monitor: EventTarget) => void;
 globals.Translator = {
   availability: async ({ sourceLanguage, targetLanguage }: { sourceLanguage: string; targetLanguage: string }) =>
     availability.get(`${sourceLanguage}->${targetLanguage}`) ?? "unavailable",
-  create: async ({ sourceLanguage, targetLanguage, monitor }: { sourceLanguage: string; targetLanguage: string; monitor?: Monitor }) => {
+  create: async ({
+    sourceLanguage,
+    targetLanguage,
+    monitor,
+    signal
+  }: {
+    sourceLanguage: string;
+    targetLanguage: string;
+    monitor?: Monitor;
+    signal?: AbortSignal;
+  }) => {
     const key = `${sourceLanguage}->${targetLanguage}`;
     created.push(key);
+    if (signal) signals.push(signal);
     const state = availability.get(key) ?? "unavailable";
     if (state === "unavailable") throw refusal("NotSupportedError", "Unable to create translator for the given source and target language.");
     if (state !== "available") {
@@ -94,7 +107,9 @@ globals.Translator = {
 };
 
 const { EngineHost } = await import("../src/engine/engine-host.ts");
-const { ChromeEngine, CHROME_NEEDS_DOWNLOAD, CHROME_TOO_LONG, CHROME_UNAVAILABLE } = await import("../src/engine/chrome-translator.ts");
+const { ChromeEngine, CHROME_NEEDS_DOWNLOAD, CHROME_PACK_UNDELIVERED, CHROME_TOO_LONG, CHROME_UNAVAILABLE } = await import(
+  "../src/engine/chrome-translator.ts"
+);
 const { defaultSettings, mergeSettings } = await import("../src/shared/settings.ts");
 const { ENGINE_TARGET } = await import("../src/shared/messages.ts");
 
@@ -120,6 +135,7 @@ function chromeHost() {
 function reset(): void {
   availability.clear();
   created.length = 0;
+  signals.length = 0;
   destroyed = 0;
   clicked = false;
   refusalDelayMs = 0;
@@ -241,6 +257,28 @@ test("a claimed download that fails fails the page's batch, and the next click c
   assert.deepEqual(created, ["es->en", "es->en"], "the failed download was kept and handed out again");
   downloads.get("es->en")?.finish();
   await host.shutdown();
+});
+
+test("a pack Chrome never delivers, or refuses outright, ends in a readable error and the next click claims it again", async () => {
+  reset();
+  availability.set("es->en", "downloadable");
+  // Chrome 158 on a fresh profile: the claimed create() never reports anything.
+  const engine = new ChromeEngine(40);
+  clicked = true;
+  const claim = engine.claimPack("es", "en", () => undefined);
+  assert.ok(claim, "the click did not start the download");
+  clicked = false;
+  const translation = engine.translate("es", "en", ["Hola"]);
+  await assert.rejects(claim, new RegExp(CHROME_PACK_UNDELIVERED));
+  await assert.rejects(translation, new RegExp(CHROME_PACK_UNDELIVERED));
+  assert.equal(signals[0]?.aborted, true, "the stalled create() was left running");
+  // Or it refuses after a minute with NotSupportedError, for a pair it still offers.
+  clicked = true;
+  const again = engine.claimPack("es", "en", () => undefined);
+  assert.ok(again, "the next click could not claim the pack again");
+  downloads.get("es->en")?.fail(refusal("NotSupportedError", "Unable to create translator for the given source and target language."));
+  await assert.rejects(again, new RegExp(CHROME_PACK_UNDELIVERED));
+  assert.deepEqual(created, ["es->en", "es->en"]);
 });
 
 test("a claim does not hand out a create() that started without the click and is about to be refused", async () => {

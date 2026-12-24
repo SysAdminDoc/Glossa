@@ -1,3 +1,4 @@
+import { CHROME_PACK_UNDELIVERED, createTranslator } from "../engine/chrome-translator.ts";
 import { api, hasOffscreenApi } from "../shared/api.ts";
 import { MODEL_ORIGINS, mirrorPermissionPattern } from "../shared/catalog.ts";
 import { formatBytes } from "../shared/hash.ts";
@@ -310,13 +311,12 @@ async function loadPage(): Promise<void> {
 async function downloadChromePack(source: string, target: string): Promise<void> {
   const translatorApi = self.Translator;
   if (!translatorApi) throw new Error(t("pageChromeUnavailable"));
-  const translator = await translatorApi.create({
-    sourceLanguage: source,
-    targetLanguage: target,
-    monitor(monitor) {
-      monitor.addEventListener("downloadprogress", (event) => showPackProgress(event.loaded));
+  const translator = await createTranslator(translatorApi, { sourceLanguage: source, targetLanguage: target }, showPackProgress).catch(
+    (error: unknown) => {
+      // The button is still there to ask again, which is what gets a refused first download going.
+      throw error instanceof Error && error.message === CHROME_PACK_UNDELIVERED ? new Error(t("pageChromePackUndelivered")) : error;
     }
-  });
+  );
   translator.destroy();
 }
 
@@ -417,13 +417,16 @@ async function onAction(): Promise<void> {
       ...(source ? { sourceLanguage: source } : {})
     });
     if (result) page = result;
+    // The route first: it words the pair's own status, which would otherwise replace the outcome.
+    // A page report still on its way when the click resolved can put the bar back up during that
+    // wait, so the bar comes down after it too.
+    await refreshRoute();
     hideProgress();
     if (page?.lastError) {
       setStatus(page.lastError, "error");
     } else if (page?.translated) {
       showTranslated(page);
     }
-    await refreshRoute();
   } catch (error) {
     hideProgress();
     setStatus(error instanceof Error ? error.message : String(error), "error");

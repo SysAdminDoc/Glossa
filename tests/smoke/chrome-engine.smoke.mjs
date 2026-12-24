@@ -43,7 +43,9 @@ const started = Date.now();
 const context = await chromium.launchPersistentContext(profileDir, {
   channel: "chrome",
   headless: true,
-  ignoreDefaultArgs: ["--disable-extensions"],
+  // Playwright's --disable-component-update stops all of Chrome's component traffic, and the packs
+  // are components (no request at all in the net log, 2026-12-07).
+  ignoreDefaultArgs: ["--disable-extensions", "--disable-component-update"],
   args: ["--enable-unsafe-extension-debugging"]
 });
 const seen = [];

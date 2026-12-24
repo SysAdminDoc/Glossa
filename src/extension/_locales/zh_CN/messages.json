@@ -428,6 +428,9 @@
   "pageChromeUnavailable": {
     "message": "此浏览器不支持 Chrome 内置翻译。请在 Glossa 设置中将引擎改回 Bergamot。"
   },
+  "pageChromePackUndelivered": {
+    "message": "Chrome 未能提供语言包。在新的浏览器配置文件中，Chrome 有时会拒绝第一次下载，请再次点击按钮重试。"
+  },
   "pageChromeTooLong": {
     "message": "页面的这一部分对 Chrome 内置翻译来说太长。请将引擎改回 Bergamot 来翻译。"
   },

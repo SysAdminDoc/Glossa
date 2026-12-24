@@ -428,6 +428,9 @@
   "pageChromeUnavailable": {
     "message": "Le traducteur intégré de Chrome n'est pas disponible dans ce navigateur. Revenez à Bergamot dans les réglages de Glossa."
   },
+  "pageChromePackUndelivered": {
+    "message": "Chrome n'a pas livré son pack de langue. Il refuse parfois le premier téléchargement dans un nouveau profil de navigateur, alors cliquez de nouveau sur le bouton pour réessayer."
+  },
   "pageChromeTooLong": {
     "message": "Cette partie de la page est trop longue pour le traducteur intégré de Chrome. Revenez à Bergamot pour la traduire."
   },

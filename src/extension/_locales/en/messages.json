@@ -565,6 +565,10 @@
   "pageChromeUnavailable": {
     "message": "Chrome's built-in translator is not available in this browser. Switch the engine back to Bergamot in Glossa's settings."
   },
+  "pageChromePackUndelivered": {
+    "message": "Chrome didn't deliver its language pack. It sometimes refuses the first download in a new browser profile, so click the button again to retry.",
+    "description": "Page and popup error when Chrome refused or never finished a Translator pack download"
+  },
   "pageChromeTooLong": {
     "message": "This part of the page is too long for Chrome's built-in translator. Switch the engine back to Bergamot to translate it.",
     "description": "Page error when every block of a batch was too long for Chrome's Translator"
