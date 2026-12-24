@@ -89,6 +89,7 @@ const sources = [
   "src/content/content.ts",
   "src/shared/settings.ts",
   "src/shared/quality.ts",
+  "src/shared/i18n.ts",
   "src/extension/manifest.chrome.json",
   "src/extension/manifest.firefox.json"
 ];

@@ -5,6 +5,9 @@
   "extensionDescription": {
     "message": "Übersetzt Webseiten auf deinem eigenen Gerät. Keine Cloud, kein Konto, keine Telemetrie."
   },
+  "languageNamesLocale": {
+    "message": "de"
+  },
   "actionTitle": {
     "message": "Diese Seite mit Glossa übersetzen"
   },

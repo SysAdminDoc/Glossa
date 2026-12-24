@@ -19,8 +19,7 @@ import {
   type UiRequest
 } from "../shared/messages.ts";
 import { autoTranslateTrigger, blockedReason, catalogMaxAgeMs, hostOf, isAlwaysTranslated, loadSettings } from "../shared/settings.ts";
-import { languageName } from "../shared/languages.ts";
-import { t } from "../shared/i18n.ts";
+import { languageName, t } from "../shared/i18n.ts";
 import { EngineHost } from "../engine/engine-host.ts";
 import { CHROME_NEEDS_DOWNLOAD, CHROME_PACK_UNDELIVERED, CHROME_TOO_LONG, CHROME_UNAVAILABLE } from "../engine/chrome-translator.ts";
 

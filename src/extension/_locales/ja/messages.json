@@ -5,6 +5,9 @@
   "extensionDescription": {
     "message": "ウェブページを自分の端末で翻訳します。クラウドもアカウントも利用状況の送信もありません。"
   },
+  "languageNamesLocale": {
+    "message": "ja"
+  },
   "actionTitle": {
     "message": "このページを Glossa で翻訳"
   },

@@ -52,6 +52,13 @@ try {
     assert(optionsText.includes(spanish), `the options page is missing "${spanish}"`);
   }
   assert(await options.title() === "Ajustes de Glossa", `the options page title is "${await options.title()}"`);
+  // Language names follow the interface language too, not just the labels around them.
+  const languageNames = await options.$$eval("#never-add option", (items) => items.map((item) => item.textContent));
+  console.info(`i18n: the language list starts "${languageNames.slice(0, 4).join(", ")}"`);
+  for (const spanish of ["Alemán", "Japonés", "Chino simplificado"]) {
+    assert(languageNames.includes(spanish), `the language list is missing "${spanish}"`);
+  }
+  assert(!languageNames.includes("German"), "the language list still names languages in English");
   console.info("i18n: PASS");
 } finally {
   await context.close();

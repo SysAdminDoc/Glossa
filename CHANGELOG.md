@@ -13,6 +13,7 @@ All notable changes to Glossa are recorded here. Dates are ISO (YYYY-MM-DD).
 
 ### Changed
 - Long pages start showing their translation much sooner. With the engine already loaded, the first paragraph on screen now appears in about 0.15 s instead of 1.8 s, because the first requests are small and only later ones carry a full 24 blocks. The whole page takes about as long as before.
+- Language names now follow the interface language. A Spanish or German interface lists "Alemán" or "Japanisch" instead of the English names, while an English interface keeps the names it always had.
 
 ### Fixed
 - Filipino and Uyghur show up by name everywhere languages are listed. Mozilla added both in October, but Glossa showed their bare codes and left them out of the settings lists. Uyghur translations now run right to left, and a page tagged `fil` is recognized as Filipino.

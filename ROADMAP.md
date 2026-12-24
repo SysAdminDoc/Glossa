@@ -60,17 +60,6 @@ Added 2026-12-24 from the research pass in RESEARCH.md. Ids continue from G-59.
 
 ### P3
 
-- [ ] P3 — G-66 — Language names in the interface language
-  Why: the interface ships in de, en, es, fr, ja and zh_CN, but every language name comes from the English table in src/shared/languages.ts. A German reader picks "Japanese" from a German menu. The table's header comment rejects `Intl.DisplayNames` because it is inconsistent for script-tagged codes. That reason covers `zh-Hans` and `zh-Hant`, not the other 57 catalog codes.
-  Evidence: the header comment and `languageName` in src/shared/languages.ts; its call sites in src/options/options.ts, src/popup/popup.ts and the context-menu title in src/background/background.ts; the six `_locales` folders.
-  Touches: src/shared/languages.ts (`languageName`: `Intl.DisplayNames` in the UI language for codes without a script subtag; the static table for `zh-Hans`, `zh-Hant` and as the fallback), tests, tests/smoke/i18n.smoke.mjs.
-  Acceptance:
-  - With the browser UI in German, the options and popup lists show German names.
-  - `zh-Hans` and `zh-Hant` keep their fixed names.
-  - With the UI in English the names match today's table.
-  - The i18n smoke passes.
-  Complexity: S
-
 - [ ] P3 — G-74 — SECURITY.md and CONTRIBUTING.md
   Why: two outside contributors have sent PRs (#2, #4) and #5's reporter debugged the content script with breakpoints, but the repository tracks no SECURITY, CONTRIBUTING or `.github` file. A reporter of a renderer escape (the G-61 class of bug) has no private channel, so it would land as a public issue.
   Evidence: `git ls-files` at HEAD `6eef4b7` (no SECURITY.md, CONTRIBUTING.md or `.github/`); PR #2 and PR #4 by the same outside contributor.

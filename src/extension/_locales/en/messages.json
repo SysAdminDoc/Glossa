@@ -7,6 +7,10 @@
     "message": "Translate web pages on your own device. No cloud, no account, no telemetry.",
     "description": "Store and add-ons manager description"
   },
+  "languageNamesLocale": {
+    "message": "en",
+    "description": "BCP 47 tag of this interface language. Language names in menus are written in it. Not shown to people; set it to the locale this file is for."
+  },
   "actionTitle": {
     "message": "Translate this page with Glossa",
     "description": "Toolbar button tooltip"

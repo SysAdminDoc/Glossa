@@ -2,8 +2,8 @@ import { CHROME_PACK_UNDELIVERED, createTranslator } from "../engine/chrome-tran
 import { api, hasOffscreenApi } from "../shared/api.ts";
 import { MODEL_ORIGINS, mirrorPermissionPattern } from "../shared/catalog.ts";
 import { formatBytes } from "../shared/hash.ts";
-import { localize, t } from "../shared/i18n.ts";
-import { knownLanguageCodes, languageName } from "../shared/languages.ts";
+import { languageLabel, languageName, localize, t } from "../shared/i18n.ts";
+import { knownLanguageCodes } from "../shared/languages.ts";
 import type {
   ModelsListResponse,
   PageState,
@@ -93,11 +93,11 @@ function fillLanguages(select: HTMLSelectElement, codes: string[], selected: str
     option.textContent = t("popupDetectAutomatically");
     select.append(option);
   }
-  const unique = Array.from(new Set(codes)).sort((a, b) => languageName(a).localeCompare(languageName(b)));
+  const unique = Array.from(new Set(codes)).sort((a, b) => languageLabel(a).localeCompare(languageLabel(b)));
   for (const code of unique) {
     const option = document.createElement("option");
     option.value = code;
-    option.textContent = languageName(code);
+    option.textContent = languageLabel(code);
     select.append(option);
   }
   if (selected && unique.includes(selected)) {

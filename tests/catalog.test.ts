@@ -14,7 +14,7 @@ import {
   selectPairFiles,
   type ModelRecord
 } from "../src/shared/catalog.ts";
-import { isRtlLanguage, knownLanguageCodes, languageName } from "../src/shared/languages.ts";
+import { englishLanguageName, isRtlLanguage, knownLanguageCodes } from "../src/shared/languages.ts";
 
 let counter = 0;
 function record(overrides: Partial<ModelRecord> & Pick<ModelRecord, "fileType" | "sourceLanguage" | "targetLanguage">): ModelRecord {
@@ -275,7 +275,7 @@ test("every language the catalog can route has a display name", () => {
   ).split(" ");
   assert.equal(catalogLanguages.length, 59);
   const known = new Set(knownLanguageCodes());
-  const missing = catalogLanguages.filter((code) => !known.has(code) || languageName(code) === code);
+  const missing = catalogLanguages.filter((code) => !known.has(code) || englishLanguageName(code) === code);
   assert.deepEqual(missing, []);
   // Uyghur is written in Arabic script.
   assert.equal(isRtlLanguage("ug"), true);

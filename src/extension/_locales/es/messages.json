@@ -5,6 +5,9 @@
   "extensionDescription": {
     "message": "Traduce páginas web en tu propio dispositivo. Sin nube, sin cuenta, sin telemetría."
   },
+  "languageNamesLocale": {
+    "message": "es"
+  },
   "actionTitle": {
     "message": "Traducir esta página con Glossa"
   },

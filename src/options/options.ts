@@ -1,9 +1,9 @@
 import { api, hasOffscreenApi } from "../shared/api.ts";
-import { localize, t } from "../shared/i18n.ts";
+import { languageLabel, languageName, localize, t } from "../shared/i18n.ts";
 import { formatBytes } from "../shared/hash.ts";
 import { mirrorPermissionPattern, normalizeMirrorUrl } from "../shared/catalog.ts";
 import { formatGlossary, parseGlossary } from "../shared/glossary.ts";
-import { knownLanguageCodes, languageName } from "../shared/languages.ts";
+import { knownLanguageCodes } from "../shared/languages.ts";
 import type { ModelsListResponse, ProgressEvent, RouteStatus } from "../shared/messages.ts";
 import { describeQuality } from "../shared/quality.ts";
 import { ENGINE_IDLE_CHOICES, loadSettings, saveSettings, type DisplayMode, type Settings, type SiteRule } from "../shared/settings.ts";
@@ -32,11 +32,11 @@ function toast(text: string, tone: "ok" | "error" | "" = ""): void {
 
 function fillLanguages(select: HTMLSelectElement, codes: string[], selected?: string): void {
   select.replaceChildren();
-  const unique = Array.from(new Set(codes)).sort((a, b) => languageName(a).localeCompare(languageName(b)));
+  const unique = Array.from(new Set(codes)).sort((a, b) => languageLabel(a).localeCompare(languageLabel(b)));
   for (const code of unique) {
     const option = document.createElement("option");
     option.value = code;
-    option.textContent = languageName(code);
+    option.textContent = languageLabel(code);
     select.append(option);
   }
   if (selected && unique.includes(selected)) select.value = selected;
@@ -59,7 +59,7 @@ function renderNever(): void {
   for (const code of settings.neverTranslateLanguages) {
     const chip = document.createElement("span");
     chip.className = "chip";
-    chip.textContent = languageName(code);
+    chip.textContent = languageLabel(code);
     const remove = document.createElement("button");
     remove.type = "button";
     remove.textContent = "×";
@@ -100,7 +100,7 @@ function renderAlways(): void {
   for (const code of settings.alwaysTranslateLanguages) {
     const chip = document.createElement("span");
     chip.className = "chip";
-    chip.textContent = languageName(code);
+    chip.textContent = languageLabel(code);
     const remove = document.createElement("button");
     remove.type = "button";
     remove.textContent = "×";
@@ -207,7 +207,7 @@ function renderModels(): void {
   }
   for (const pair of models.installed.sort((a, b) => a.pairKey.localeCompare(b.pairKey))) {
     const row = body.insertRow();
-    row.insertCell().textContent = `${languageName(pair.sourceLanguage)} → ${languageName(pair.targetLanguage)}`;
+    row.insertCell().textContent = `${languageLabel(pair.sourceLanguage)} → ${languageLabel(pair.targetLanguage)}`;
     row.insertCell().textContent = pair.version;
     row.insertCell().textContent = formatBytes(pair.bytes);
     const actions = row.insertCell();

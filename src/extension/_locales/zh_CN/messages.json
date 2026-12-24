@@ -5,6 +5,9 @@
   "extensionDescription": {
     "message": "在你自己的设备上翻译网页。不用云端，不用账号，不发送使用数据。"
   },
+  "languageNamesLocale": {
+    "message": "zh-CN"
+  },
   "actionTitle": {
     "message": "用 Glossa 翻译此页面"
   },

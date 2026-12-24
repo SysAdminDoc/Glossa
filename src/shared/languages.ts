@@ -1,6 +1,7 @@
-// Display names for the language codes the catalog uses. Kept as a static table so the popup
-// never needs Intl.DisplayNames (which is inconsistent for script-tagged codes) and never hits
-// the network for a name.
+// English names for the language codes the catalog uses. The interface shows these when it is in
+// English, and falls back to them when Intl.DisplayNames has no name for a code. Other interface
+// languages get their names from `languageName` in i18n.ts. This file stays free of the extension
+// API so the renderer and the catalog tests can import it on their own.
 const NAMES: Record<string, string> = {
   af: "Afrikaans",
   ar: "Arabic",
@@ -73,7 +74,7 @@ export function isRtlLanguage(code: string): boolean {
   return RTL.has(code.toLowerCase().split(/[-_]/)[0] ?? "");
 }
 
-export function languageName(code: string): string {
+export function englishLanguageName(code: string): string {
   return NAMES[code] ?? code;
 }
 

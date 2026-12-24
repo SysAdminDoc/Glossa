@@ -1,5 +1,4 @@
-import { t } from "./i18n.ts";
-import { languageName } from "./languages.ts";
+import { languageName, t } from "./i18n.ts";
 import { GOOGLE_COMET22 } from "./quality-reference.ts";
 
 // How a language pair's model compares with an online translator, shown before its download so a

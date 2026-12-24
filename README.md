@@ -58,7 +58,7 @@ Glossa has no cloud engine in its code at all, so there's nothing to opt out of.
 - Downloads each language model once (roughly 20 to 45 MB per direction), verifies it against Mozilla's published hashes, and keeps it on disk. You see the size before anything downloads and can delete models from the options page.
 - Can use Chrome's built-in translator instead (Chrome 138 or newer, on a desktop with 22 GB of free disk). It runs on your device too. Chrome fetches its language packs from Google the first time you click Translate for a pair, and Glossa sends nothing to Mozilla while it's selected. Bergamot stays the default, and Firefox doesn't offer the choice.
 
-Glossa's own interface follows your browser's language. English, Spanish, German, French, Japanese and Chinese are included, and anything else falls back to English.
+Glossa's own interface follows your browser's language. English, Spanish, German, French, Japanese and Chinese are included, and anything else falls back to English. Language names in the menus come in the same language, so a German interface lists "Japanisch", not "Japanese".
 
 Coverage follows Firefox's catalog, about 60 languages that all pivot through English, so a Spanish to French translation runs two models.
 
