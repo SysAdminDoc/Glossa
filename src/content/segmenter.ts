@@ -5,6 +5,7 @@
 // through the translation.
 
 import { isSpacedWordChar, type Glossary } from "../shared/glossary.ts";
+import { READ_ATTRIBUTE } from "../engine/readable-holds.ts";
 
 export const UNIT_ATTRIBUTE = "data-glossa-unit";
 export const TRANSLATION_CLASS = "glossa-t";
@@ -367,6 +368,19 @@ function effectiveLang(start: Element | null): string | null {
 // Serialise a unit for the engine. Protected inline descendants become `var` placeholders that
 // Bergamot passes through untouched; the originals are returned so the renderer can put them
 // back by index. Clone and original are walked with the same selector, so indexes line up.
+// Inline code and kept glossary terms with space on both sides go to the engine readable, so it can
+// translate the sentence around them (src/engine/readable-holds.ts). Glued ones ("v1.<code>2</code>")
+// stay opaque, since the engine puts spaces around a word it reads, and so do long ones, where a
+// rewritten term is likelier and the sentence gains little.
+const READABLE_HOLD_SELECTOR = "code, kbd, samp, var";
+const READABLE_HOLD_LENGTH = 64;
+
+function markReadable(placeholder: Element): void {
+  const text = (placeholder.textContent ?? "").trim();
+  if (placeholder.getAttribute(PAD_ATTRIBUTE) !== "lr" || text.length === 0 || text.length > READABLE_HOLD_LENGTH) return;
+  placeholder.setAttribute(READ_ATTRIBUTE, "");
+}
+
 export function serializeUnit(element: Element, glossary?: Glossary | null): { html: string; holds: Hold[]; replaced: boolean } {
   stampIds(element);
   // A field is never a hold, and neither is anything inside one: fields are emptied below, and
@@ -391,6 +405,7 @@ export function serializeUnit(element: Element, glossary?: Glossary | null): { h
     // its sentence ("ciudad.[1]") never comes back with a space in front.
     placeholder.setAttribute(PAD_ATTRIBUTE, elementPadSides(held));
     placeholder.textContent = held.textContent ?? "";
+    if (held.matches(READABLE_HOLD_SELECTOR)) markReadable(placeholder);
     held.replaceWith(placeholder);
   });
   const replaced = protectText(clone, holds, glossary) > 0;
@@ -696,6 +711,9 @@ function protectText(clone: Element, holds: Hold[], glossary: Glossary | null | 
       placeholder.setAttribute(HOLD_ATTRIBUTE, String(holds.length));
       placeholder.setAttribute(PAD_ATTRIBUTE, padSides(text.data, start, end));
       placeholder.textContent = kept;
+      // A term kept as it is reads like the page's own word. One with a translation of its own
+      // carries target-language text, which would only confuse the engine.
+      if (term && replacement === null) markReadable(placeholder);
       holds.push(doc.createTextNode(kept));
       fragment.append(placeholder);
       cursor = end;

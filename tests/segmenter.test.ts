@@ -87,7 +87,8 @@ test("code, pre, translate=no, notranslate, hidden, and inputs are skipped", () 
   assert.deepEqual(texts, ["Ejecuta npm install ahora.", "Marca registrada"]);
   // Inline code is protected with a placeholder and restored after translation.
   const code = segments[0] as { html: string; holds: Element[] };
-  assert.match(code.html, /<var data-glossa-hold="0" data-glossa-pad="lr">npm install<\/var>/);
+  // Short inline code with space around it is marked for the engine to read (G-57).
+  assert.match(code.html, /<var data-glossa-hold="0" data-glossa-pad="lr" data-glossa-read="">npm install<\/var>/);
   assert.equal(code.holds.length, 1);
   assert.equal(code.holds[0]?.tagName, "CODE");
   // An inline translate="no" span becomes a var placeholder the engine copies verbatim.

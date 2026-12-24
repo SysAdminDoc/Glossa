@@ -4,6 +4,7 @@ import type {
   BergamotTranslationModel
 } from "./bergamot.d.ts";
 import type { ModelFileType } from "../shared/catalog.ts";
+import { acceptReadable, readableFragment } from "./readable-holds.ts";
 
 // The translation worker. It owns the WASM instance and every loaded model, and it is the only
 // place page text is ever processed. Translation is synchronous inside Bergamot, so requests are
@@ -332,13 +333,34 @@ function translate(routeKey: string, fragments: string[], html: boolean): { frag
   for (const entry of loaded) entry.lastUsed = now;
   routeUsed.set(routeKey, now);
 
+  const started = performance.now();
+  // Held terms the engine may read go first as spans; a sentence whose spans didn't survive is
+  // translated again with every hold opaque (readable-holds.ts).
+  const readable = fragments.map((fragment) => (html ? readableFragment(fragment) : null));
+  const output = runService(engine, loaded, fragments.map((fragment, index) => readable[index]?.html ?? fragment), html);
+  const retry: number[] = [];
+  readable.forEach((variant, index) => {
+    if (!variant) return;
+    const accepted = acceptReadable(output[index] ?? "", variant.terms);
+    if (accepted === null) retry.push(index);
+    else output[index] = accepted;
+  });
+  if (retry.length > 0) {
+    const again = runService(engine, loaded, retry.map((index) => fragments[index] ?? ""), html);
+    retry.forEach((index, position) => {
+      output[index] = again[position] ?? "";
+    });
+  }
+  return { fragments: output, inferenceMs: performance.now() - started };
+}
+
+function runService(engine: BergamotModule, loaded: LoadedModel[], fragments: string[], html: boolean): string[] {
   // Empty inputs crash the decoder; keep their slots and skip them.
   const indices: number[] = [];
   const messages = new engine.VectorString();
   const options = new engine.VectorResponseOptions();
   const output = new Array<string>(fragments.length).fill("");
   let responses: ReturnType<NonNullable<typeof service>["translate"]> | null = null;
-  const started = performance.now();
   try {
     fragments.forEach((fragment, index) => {
       if (fragment.trim().length === 0) return;
@@ -364,5 +386,5 @@ function translate(routeKey: string, fragments: string[], html: boolean): { frag
     options.delete();
     responses?.delete();
   }
-  return { fragments: output, inferenceMs: performance.now() - started };
+  return output;
 }

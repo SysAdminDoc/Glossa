@@ -10,6 +10,8 @@ const deleted: string[] = [];
 const posted = new Map<number, { ok: boolean; result?: unknown; error?: string }>();
 // Pairs whose model fails to build, the way a damaged file does.
 const unbuildable = new Set<string>();
+// What each direct translate call was handed.
+const requests: string[][] = [];
 
 class FakeMemory {
   private readonly bytes: Uint8Array;
@@ -44,7 +46,9 @@ const fakeModule = {
   BlockingService: class {
     translate(model: { source: string; target: string }, messages: { items: string[] }) {
       if (messages.items.includes("trap")) throw new WebAssembly.RuntimeError("memory access out of bounds");
-      return responses(messages.items.map((text) => `${model.target}[${text}]`));
+      requests.push([...messages.items]);
+      // "mangle" stands in for a model that rewrites the term inside a span it reads.
+      return responses(messages.items.map((text) => `${model.target}[${text.includes("mangle") ? text.replace(">npm install</span>", ">npm-Installation</span>") : text}]`));
     }
     translateViaPivoting(first: { target: string }, second: { target: string }, messages: { items: string[] }) {
       return responses(messages.items.map((text) => `${second.target}[${first.target}[${text}]]`));
@@ -157,6 +161,30 @@ test("unloading a route lets go of the models no other route uses", async () => 
   assert.ok(!after.models.includes("en->de"), "en->de outlived its only route");
   assert.ok(after.models.includes("es->en"), "es->en went although its own route still uses it");
   assert.deepEqual(((await send({ type: "translate", routeKey: "es->en", fragments: ["hola", " "], html: false })) as { fragments: string[] }).fragments, ["en[hola]", ""]);
+});
+
+test("readable holds go to the engine as spans, and a sentence whose span came back changed is translated again opaque", async () => {
+  await send({ type: "load-route", routeKey: "es->en", models: [model("es", "en")] });
+  const hold = 'data-glossa-hold="0" data-glossa-pad="lr" data-glossa-read=""';
+  const kept = `Ejecuta <var ${hold}>npm install</var> ya`;
+  const changed = `Ejecuta <var ${hold}>npm install</var> mangle`;
+  const twice = `Ejecuta <var ${hold}>npm install</var> o npm install`;
+  requests.length = 0;
+  const answer = (await send({ type: "translate", routeKey: "es->en", fragments: [kept, changed, "hola", twice], html: true })) as { fragments: string[] };
+  assert.equal(requests.length, 2, "the rejected sentences were not translated again in one call");
+  assert.ok(requests[0]!.every((text) => !text.includes("<var")), "a readable hold reached the engine opaque");
+  assert.deepEqual(requests[1], [changed, twice]);
+  assert.deepEqual(answer.fragments, [
+    // Read as a span, handed back as the placeholder the renderer restores by number.
+    `en[${kept}]`,
+    `en[${changed}]`,
+    "en[hola]",
+    `en[${twice}]`
+  ]);
+  // Without HTML there are no holds to read.
+  requests.length = 0;
+  await send({ type: "translate", routeKey: "es->en", fragments: [kept], html: false });
+  assert.deepEqual(requests, [[kept]]);
 });
 
 // Last: it leaves the shared instance retired.

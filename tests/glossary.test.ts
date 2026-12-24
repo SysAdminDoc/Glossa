@@ -91,6 +91,17 @@ test("a glossary term reaches the engine as a placeholder and comes back as writ
   assert.equal(byId("p").textContent, "Our sponsor is on the plaza mayor from today.");
 });
 
+test("a kept term and spaced inline code are marked for the engine to read, a replaced term and glued code are not", () => {
+  const unit = unitOf(
+    `<p id="p">Abre Café Aurora en la plaza mayor con <code>npm start</code> o v<code>2</code>.</p>`,
+    "Café Aurora\nplaza mayor = Main Square"
+  );
+  const placeholders = unit.html.match(PLACEHOLDER) ?? [];
+  const readable = placeholders.filter((placeholder) => placeholder.includes('data-glossa-read=""')).map((placeholder) => placeholder.replace(/<[^>]+>/g, ""));
+  assert.equal(placeholders.length, 4);
+  assert.deepEqual(readable, ["Café Aurora", "npm start"]);
+});
+
 test("a term with a translation comes back as that translation, and show original puts the term back", () => {
   const unit = unitOf(`<p id="p">La biblioteca abre en la plaza mayor todos los días.</p>`, "plaza mayor = Main Square");
   const renderer = new Renderer();

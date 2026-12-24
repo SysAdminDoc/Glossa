@@ -4,13 +4,6 @@ Open work only. Items come from the 2026-09-10 research pass (see RESEARCH.md) a
 
 ## P2
 
-- [ ] G-57 — Let the engine see held inline code as context
-  Why: a held `code`, `kbd` or glossary term reaches the engine as a placeholder it never reads, the way Firefox does it, so the sentence is translated with a hole in it. Most pairs cope. Spanish to English turned "ejecuta `npm install` en la terminal" into "`npm install` runs on the terminal", where the old split-at-the-tag behaviour happened to read better.
-  Evidence: browser smoke, 2026-12-07, after #2. Japanese gains far more from the hold than Spanish loses (22 of 27 code elements came back empty before it).
-  Touches: src/content/segmenter.ts, src/content/renderer.ts
-  Acceptance: measured on the fixture set for at least es, de, ja and zh. If sending the held text as readable context and still restoring the page's own node by number scores better without duplicating or dropping holds, ship it. If not, record the numbers and close.
-  Complexity: M
-
 - [ ] G-58 — Refresh the two test-only packages GitHub has advisories for
   Why: happy-dom (the DOM the unit tests run in) and brace-expansion had 4 high and 3 moderate advisories open on 2026-12-07. Both are development dependencies and neither ships in the extension, so nobody using Glossa is exposed, but the tests do parse fixture HTML with happy-dom.
   Evidence: the advisory list on the repository, read after the 2026-12-07 push. happy-dom is fixed in 21.0.4, brace-expansion in 5.0.12.
