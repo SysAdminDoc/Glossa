@@ -60,17 +60,6 @@ Added 2026-12-24 from the research pass in RESEARCH.md. Ids continue from G-59.
 
 ### P2
 
-- [ ] P2 — G-65 — Detect each long block's language when the page declares none
-  Why: `translateByLanguage` in src/content/content.ts groups units only by a declared `lang`, so every undeclared block goes through the page's model. Examples: English quotes on a Spanish forum, a German review on an English page, English ads around a foreign article. Those blocks come back as nonsense, the same failure that grouping by `lang` already fixed for blocks that declare one.
-  Evidence: Bugzilla 1952764, "Consider translating pages with multiple source languages" (NEW). Hacker News item 48985260 (2026-07-20) names Chrome's detection on mixed-language pages as part of why one reader stays on Chrome. Code read: `translateByLanguage`, and `background.ts` `detectLanguage`, which already runs CLD2 through `i18n.detectLanguage` for the page sample.
-  Touches: src/content/content.ts (`translateByLanguage`: send undeclared blocks above a length floor to the detector and group them by a confident result), src/background/background.ts (`detectLanguage`: accept a batch of samples), tests.
-  Acceptance: on a fixture declared `es` that holds three undeclared English paragraphs of 200+ letters:
-  - With target English, the English paragraphs are skipped.
-  - With target German, they are translated through an installed en→de route, and left alone when none is installed.
-  - Short blocks stay with the page language.
-  - The Spanish blocks are translated as before.
-  Complexity: M
-
 - [ ] P2 — G-73 — Chrome Web Store and Edge Add-ons listing (waits on the owner's yes)
   Why: Glossa installs only as an unpacked ZIP. The README itself says Chromium refuses a self-signed CRX downloaded from the web, so there's no permanent, auto-updating install on Chrome, Edge or Brave. v0.4.0 has 19 Chrome ZIP and 9 CRX downloads (2026-12-24). Every pick in the 2026 translation roundups is a store install, and the one private, offline pick they name, Linguist, made Google its default and added telemetry in v7.1.0.
   Recommend: publish to both stores as public listings under the existing Chrome Web Store publisher account, because it's the only route to updates for Chromium users and the README already has a section written for store reviewers. Risk: review questions about the model downloads, which that section answers (models are data, hash-checked against Mozilla's catalog). Fallback if the answer is no: keep the ZIP and say in the README why there's no store version.

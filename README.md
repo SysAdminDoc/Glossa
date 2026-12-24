@@ -49,7 +49,7 @@ Glossa has no cloud engine in its code at all, so there's nothing to opt out of.
 - Keeps inline links and formatting inside sentences, and leaves code, brand names marked `translate="no"` and form fields alone. Web addresses, email addresses, reference numbers and footnote markers like Wikipedia's `[1]` come back exactly as they went in.
 - Respects a page that asks not to be translated at all, and tells you so. A "Translate anyway" button does it for that one visit, still leaving alone the parts the page marked inside.
 - Follows content that arrives later, so infinite scroll and single-page apps get translated too. It notices revealed panels, text the page rewrites in place, shadow roots (closed ones too), and frames from the same site.
-- Handles a page written in more than one language. A quoted paragraph that declares its own `lang` is translated with that language's model, or left alone if you do not have it.
+- Handles a page written in more than one language. A quoted paragraph that declares its own `lang` is translated with that language's model, or left alone if you do not have it. Long paragraphs that declare nothing get their language checked one by one, so English posts on a Spanish forum don't go through the Spanish model.
 - Restores the original page without a reload.
 - Translates a selection from the context menu, and translates what you have typed into a text box from the same menu.
 - Per-site rules. Turn Glossa off for a host and it will not even look at its pages. List the languages you read and those pages are never offered.

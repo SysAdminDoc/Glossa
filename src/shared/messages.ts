@@ -21,6 +21,16 @@ export interface DetectResponse {
   confident: boolean;
 }
 
+// Long blocks a page leaves to its own language, checked one by one: an English quote on a Spanish
+// forum would otherwise go through the Spanish model. Each answer is a confident language or null.
+export interface DetectBlocksRequest {
+  type: "glossa:detect-blocks";
+  samples: string[];
+}
+export interface DetectBlocksResponse {
+  languages: Array<string | null>;
+}
+
 export interface TranslateRequest {
   type: "glossa:translate";
   sourceLanguage: string;

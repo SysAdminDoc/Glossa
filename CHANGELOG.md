@@ -6,6 +6,7 @@ All notable changes to Glossa are recorded here. Dates are ISO (YYYY-MM-DD).
 
 ### Added
 - When a page asks not to be translated at all (`translate="no"` or `notranslate` on the whole page), the popup now says so and offers "Translate anyway" for that one visit. Parts the page marked inside still stay as they are. Before, Translate did nothing and the popup offered "Show original" for a page that never changed.
+- A page in one language that quotes long passages in another, like English posts on a Spanish forum, gets each passage checked on its own. A passage already in your language is left as it is, and one in a third language goes through its own model when you have it installed. Before, everything went through the page's model and came back as nonsense. Short lines still follow the page.
 
 ### Security
 - A translation can only bring back the markup that went out with it. The page's own tags come back with exactly the attributes they had. Anything the engine makes up, like a new tag or a changed link, is dropped and only its text is kept. Both engines' answers go through this, which matters most for Chrome's built-in translator, since its model can write markup of its own.

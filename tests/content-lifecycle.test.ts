@@ -33,6 +33,8 @@ globals.__GLOSSA_HAS_OFFSCREEN__ = true;
 
 type Message = { type: string; [key: string]: unknown };
 const sent: Message[] = [];
+// Routes other than the page's own that the fake engine reports as installed.
+const installedRoutes = new Set<string>();
 let onMessage: ((message: unknown, sender: unknown, respond: (value: unknown) => void) => boolean) | null = null;
 // Every translate request waits on this until a test lets it through.
 let gate: Promise<void> = Promise.resolve();
@@ -53,6 +55,9 @@ globals.chrome = {
     sendMessage: async (message: Message) => {
       sent.push(message);
       if (message.type === "glossa:detect") return { language: "es", confident: true };
+      // Per block: English when it reads like English, otherwise no verdict.
+      if (message.type === "glossa:detect-blocks") return { languages: (message["samples"] as string[]).map((sample) => (/\bthe\b/.test(sample) ? "en" : null)) };
+      if (message.type === "glossa:route-status") return { hops: [{}], installed: installedRoutes.has(`${message["sourceLanguage"]}->${message["targetLanguage"]}`) };
       if (message.type === "glossa:translate") {
         await gate;
         return answer(message["fragments"] as string[]);
@@ -172,4 +177,54 @@ test("a page that opts out as a whole is left alone and says so, and Translate a
   assert.equal(again.optedOut, true);
   assert.equal(again.translated, false);
   window.document.documentElement.removeAttribute("translate");
+});
+
+test("long blocks in another language on a page that declares one go through their own route, or are left alone", async () => {
+  await command({ command: "restore" });
+  window.document.documentElement.setAttribute("lang", "es");
+  const english = (topic: string) =>
+    `<p>This is a long English paragraph about ${topic}, quoted on a Spanish forum by a visitor who wrote it in their own language, and it carries more than enough letters for the detector to judge it with real confidence, which the short ones never do at all.</p>`;
+  window.document.body.innerHTML = [
+    "<p>La biblioteca abre todos los días desde las nueve.</p>",
+    english("the library"),
+    english("the museum"),
+    english("the park"),
+    "<p>Read the sign.</p>",
+    "<p>El museo cierra los lunes por la tarde.</p>"
+  ].join("");
+  type State = { blocksTotal: number; blocksDone: number };
+  const translate = (target: string) =>
+    command({ command: "translate", targetLanguage: target, displayMode: "bilingual", showOriginalOnHover: false, skipFormFields: true }) as unknown as Promise<State>;
+  const requests = () => sent.filter((message) => message.type === "glossa:translate");
+  const sentFrom = (language: string, from: number) =>
+    requests()
+      .slice(from)
+      .filter((message) => message["sourceLanguage"] === language)
+      .flatMap((message) => message["fragments"] as string[]);
+
+  // Into English: the English paragraphs already are, and only the Spanish (and the short line) go.
+  let from = requests().length;
+  const intoEnglish = await translate("en");
+  assert.equal(intoEnglish.blocksTotal, 3, "the English paragraphs were counted as work");
+  assert.equal(sentFrom("es", from).length, 3);
+  assert.ok(sentFrom("es", from).some((fragment) => fragment.includes("Read the sign")), "a short block left the page's language");
+  assert.ok(!sentFrom("es", from).some((fragment) => fragment.includes("quoted on a Spanish forum")), "an English paragraph went through the Spanish model");
+
+  // Into German with no English to German model: the English paragraphs are left alone.
+  await command({ command: "restore" });
+  from = requests().length;
+  const noRoute = await translate("de");
+  assert.equal(noRoute.blocksTotal, 3);
+  assert.equal(sentFrom("en", from).length, 0);
+
+  // With one installed, they go through it.
+  installedRoutes.add("en->de");
+  await command({ command: "restore" });
+  from = requests().length;
+  const withRoute = await translate("de");
+  assert.equal(withRoute.blocksTotal, 6);
+  assert.equal(sentFrom("en", from).length, 3);
+  assert.equal(sentFrom("es", from).length, 3);
+  installedRoutes.clear();
+  window.document.documentElement.removeAttribute("lang");
 });

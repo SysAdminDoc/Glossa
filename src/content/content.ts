@@ -4,6 +4,8 @@ import { t } from "../shared/i18n.ts";
 import { loadSettings, SETTINGS_KEY, type Settings } from "../shared/settings.ts";
 import { compileGlossary, sanitizeGlossary, type Glossary } from "../shared/glossary.ts";
 import type {
+  DetectBlocksRequest,
+  DetectBlocksResponse,
   DetectRequest,
   DetectResponse,
   PageCommand,
@@ -309,10 +311,11 @@ async function translateByLanguage(
   generation: number
 ): Promise<void> {
   const groups = new Map<string, Segment[]>();
+  const detected = await detectBlockLanguages(controller, segments);
   let skipped = 0;
   for (const segment of segments) {
     const declared = normalizeLanguageTag(segment.lang);
-    const language = declared && declared !== controller.pageLanguage ? declared : pageSource;
+    const language = declared && declared !== controller.pageLanguage ? declared : (detected.get(segment) ?? pageSource);
     if (language === target) {
       // Already in the language the reader asked for.
       skipped++;
@@ -336,6 +339,36 @@ async function translateByLanguage(
     if (generation !== controller.generation) return;
     await translateSegments(controller, group, language, target, generation);
   }
+}
+
+// A block that only inherits the page's language can still be in another one: English quotes on a
+// Spanish forum, a German review on an English page. Long ones are asked about one by one, all in a
+// single request. Short ones say too little to judge and stay with the page's language.
+const DETECT_MIN_LETTERS = 120;
+const DETECT_SAMPLE_CHARS = 1000;
+
+async function detectBlockLanguages(controller: Controller, segments: Segment[]): Promise<Map<Segment, string>> {
+  const candidates = segments.filter((segment) => {
+    const declared = normalizeLanguageTag(segment.lang);
+    if (declared && declared !== controller.pageLanguage) return false;
+    return (segment.text.match(/\p{L}/gu)?.length ?? 0) >= DETECT_MIN_LETTERS;
+  });
+  const found = new Map<Segment, string>();
+  if (candidates.length === 0) return found;
+  const request: DetectBlocksRequest = {
+    type: "glossa:detect-blocks",
+    samples: candidates.map((segment) => segment.text.slice(0, DETECT_SAMPLE_CHARS))
+  };
+  try {
+    const response = (await api.runtime.sendMessage(request)) as DetectBlocksResponse | undefined;
+    candidates.forEach((segment, index) => {
+      const language = response?.languages?.[index];
+      if (language) found.set(segment, language);
+    });
+  } catch {
+    // Best effort: without an answer every block keeps the page's language, as it always did.
+  }
+  return found;
 }
 
 async function hasInstalledRoute(controller: Controller, source: string, target: string): Promise<boolean> {

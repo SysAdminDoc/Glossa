@@ -5,6 +5,8 @@ import {
   type DistributiveOmit,
   isEngineRequest,
   isGlossaMessage,
+  type DetectBlocksRequest,
+  type DetectBlocksResponse,
   type DetectRequest,
   type DetectResponse,
   type EngineRequest,
@@ -218,6 +220,26 @@ async function detectLanguage(request: DetectRequest): Promise<DetectResponse> {
   return { language: fromHtml, confident: false };
 }
 
+// One block at a time, with no page declaration to lean on, so only a verdict the detector is sure
+// of counts: anything less leaves the block with the page's language, which is what happened before.
+async function detectBlocks(request: DetectBlocksRequest): Promise<DetectBlocksResponse> {
+  const languages = await Promise.all(
+    request.samples.map(async (sample) => {
+      try {
+        const result = await api.i18n.detectLanguage(sample);
+        const best = result.languages
+          .map((entry) => ({ language: normalizeLanguageTag(entry.language), percentage: entry.percentage }))
+          .filter((entry): entry is { language: string; percentage: number } => entry.language !== null)
+          .sort((a, b) => b.percentage - a.percentage)[0];
+        return best && result.isReliable && best.percentage >= 70 ? best.language : null;
+      } catch {
+        return null;
+      }
+    })
+  );
+  return { languages };
+}
+
 async function translateFragments(request: TranslateRequest): Promise<TranslateResponse> {
   try {
     const result = await engineCall<{ fragments: string[]; inferenceMs: number; notice?: string }>({
@@ -355,6 +377,8 @@ api.runtime.onMessage.addListener((message: unknown, sender, sendResponse) => {
   let work: Promise<unknown>;
   if (message.type === "glossa:detect") {
     work = detectLanguage(message as DetectRequest);
+  } else if (message.type === "glossa:detect-blocks") {
+    work = detectBlocks(message as DetectBlocksRequest);
   } else if (message.type === "glossa:translate") {
     work = translateFragments(message as TranslateRequest);
   } else if (message.type === "glossa:page-state") {
