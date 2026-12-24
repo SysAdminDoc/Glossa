@@ -110,16 +110,6 @@ Added 2026-12-24 from the research pass in RESEARCH.md. Ids continue from G-59.
 
 ### P1
 
-- [ ] P1 — G-71 — Treat a WebAssembly trap as a dead engine: restart the worker and retry once
-  Why: the worker's `onmessage` catches every exception from `service.translate` and answers `{ ok: false }`, so a `RuntimeError: memory access out of bounds` reaches `EngineHost.translate` as an ordinary error. There `workerDied` is false, so nothing restarts, and the same broken instance serves every later batch until the idle timer closes it. #1488 shows such traps can be deterministic for some inputs, and G-70 removes only the trigger we know about.
-  Evidence: mozilla/translations#1488; code read of `translate` in src/engine/engine-host.ts (`workerDied = workerBefore !== null && this.worker === null`, `MAX_RESTARTS = 1`) and of the `onmessage` catch in src/engine/bergamot.worker.ts.
-  Touches: src/engine/bergamot.worker.ts (answer a `WebAssembly.RuntimeError` with `fatal: true` and refuse further work), src/engine/engine-host.ts (on a fatal answer terminate the worker and clear `loadedRoutes`, so the existing one-retry path runs on a fresh instance), tests/engine-host.test.ts, tests/bergamot-worker.test.ts.
-  Acceptance:
-  - Unit: a stub worker that answers one `RuntimeError` is terminated, a new worker is started, the route is loaded again, and the retried batch's result is returned.
-  - Two traps in a row end in a readable error for that batch, and the next batch starts on a fresh worker.
-  - An ordinary "Route ... is not loaded" answer still takes the reload path with no restart.
-  Complexity: S
-
 - [ ] P1 — G-61 — Accept only the unit's own markup back from the engine
   Why: `parseFragment` in src/content/renderer.ts cleans the engine's HTML with a denylist, then imports the rest into the page. The Translator API draft says model output can contain markup the input did not have, and that the model is not a security boundary. The optional Chrome engine sends page HTML to that model, so whatever it invents lands in the page. An allowlist makes the renderer safe whatever either engine returns.
   Evidence: Translator API draft (Community Group report, 2026-11-09), §6.1 "Untrusted model output"; reading of `parseFragment` at HEAD `6eef4b7`. The specific gaps are recorded outside this public file.

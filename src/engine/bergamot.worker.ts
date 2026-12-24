@@ -50,9 +50,10 @@ export type WorkerRequest =
   | { type: "unload-route"; id: number; routeKey: string }
   | { type: "status"; id: number };
 
+// `fatal` marks a failure that leaves the instance unusable: the host replaces the worker.
 export type WorkerResponse =
   | { id: number; ok: true; result: unknown }
-  | { id: number; ok: false; error: string };
+  | { id: number; ok: false; error: string; fatal?: boolean };
 
 export interface WorkerStatus {
   engine: boolean;
@@ -89,18 +90,25 @@ let translatedAny = false;
 
 workerSelf.importScripts("bergamot-translator.js");
 
+// Set by the first WebAssembly trap. A trap ("memory access out of bounds", or an abort) can leave
+// the heap in any state, so nothing more is run on this instance.
+let trapped: string | null = null;
+
 workerSelf.onmessage = async (event: MessageEvent<WorkerRequest>) => {
   const message = event.data;
+  if (trapped !== null && message.type !== "status") {
+    workerSelf.postMessage({ id: message.id, ok: false, error: trapped, fatal: true } satisfies WorkerResponse);
+    return;
+  }
   try {
     const result = await handle(message);
     const response: WorkerResponse = { id: message.id, ok: true, result };
     workerSelf.postMessage(response);
   } catch (error) {
-    const response: WorkerResponse = {
-      id: message.id,
-      ok: false,
-      error: error instanceof Error ? `${error.name}: ${error.message}` : String(error)
-    };
+    const text = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
+    const fatal = error instanceof WebAssembly.RuntimeError;
+    if (fatal) trapped = text;
+    const response: WorkerResponse = { id: message.id, ok: false, error: text, ...(fatal ? { fatal } : {}) };
     workerSelf.postMessage(response);
   }
 };

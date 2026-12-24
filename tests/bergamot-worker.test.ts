@@ -43,6 +43,7 @@ const fakeModule = {
   },
   BlockingService: class {
     translate(model: { source: string; target: string }, messages: { items: string[] }) {
+      if (messages.items.includes("trap")) throw new WebAssembly.RuntimeError("memory access out of bounds");
       return responses(messages.items.map((text) => `${model.target}[${text}]`));
     }
     translateViaPivoting(first: { target: string }, second: { target: string }, messages: { items: string[] }) {
@@ -156,4 +157,22 @@ test("unloading a route lets go of the models no other route uses", async () => 
   assert.ok(!after.models.includes("en->de"), "en->de outlived its only route");
   assert.ok(after.models.includes("es->en"), "es->en went although its own route still uses it");
   assert.deepEqual(((await send({ type: "translate", routeKey: "es->en", fragments: ["hola", " "], html: false })) as { fragments: string[] }).fragments, ["en[hola]", ""]);
+});
+
+// Last: it leaves the shared instance retired.
+test("a WebAssembly trap is answered as fatal, and the instance runs nothing after it", async () => {
+  const raw = async (message: Record<string, unknown>) => {
+    const id = nextId++;
+    await scope.onmessage!({ data: { ...message, id } });
+    return posted.get(id)!;
+  };
+  const trap = (await raw({ type: "translate", routeKey: "es->en", fragments: ["trap"], html: false })) as { ok: boolean; error?: string; fatal?: boolean };
+  assert.equal(trap.ok, false);
+  assert.equal(trap.fatal, true, "a trap was answered like an ordinary failure");
+  assert.match(trap.error ?? "", /RuntimeError: memory access out of bounds/);
+  const next = (await raw({ type: "translate", routeKey: "es->en", fragments: ["hola"], html: false })) as { ok: boolean; fatal?: boolean };
+  assert.equal(next.ok, false, "the trapped instance translated again");
+  assert.equal(next.fatal, true);
+  // Status still answers, so a host can read what the retired instance held.
+  assert.equal((await status()).loaded.includes("es->en"), true);
 });

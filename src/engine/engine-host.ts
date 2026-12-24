@@ -524,6 +524,11 @@ export class EngineHost {
     this.pending.delete(message.id);
     if (message.ok) {
       pending.resolve(message.result);
+    } else if (message.fatal) {
+      // A trap is a dead engine even though the worker is still running: stopping it here is what
+      // lets `translate` see a death and retry the batch once on a fresh instance.
+      this.stopWorker("The translation engine crashed and was restarted");
+      pending.reject(new Error(`The translation engine crashed (${message.error})`));
     } else {
       pending.reject(new Error(message.error));
     }

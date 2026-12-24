@@ -24,6 +24,8 @@ let answerDelayMs = 0;
 // Routes the next translate finds gone, and whether loads fail.
 const forgottenRoutes = new Set<string>();
 let failLoads = false;
+// How many translates, on any worker, answer with a WebAssembly trap.
+let trapsLeft = 0;
 
 class FakeWorker {
   onmessage: ((event: { data: unknown }) => void) | null = null;
@@ -52,6 +54,11 @@ class FakeWorker {
       // A route the worker let go without the host being told: another load made room.
       if (message.type === "translate" && forgottenRoutes.delete(message.routeKey ?? "")) {
         this.onmessage?.({ data: { id: message.id, ok: false, error: `Error: Route ${message.routeKey} is not loaded` } });
+        return;
+      }
+      if (message.type === "translate" && trapsLeft > 0) {
+        trapsLeft--;
+        this.onmessage?.({ data: { id: message.id, ok: false, error: "RuntimeError: memory access out of bounds", fatal: true } });
         return;
       }
       if (message.type === "load-route" && failLoads) {
@@ -370,6 +377,33 @@ test("a model built after a translation gets a fresh worker, which takes back wh
     await host.translate("es", "en", ["adiós"]);
     assert.equal(workers.length, 2, "going back to a language the old worker held started another worker");
   } finally {
+    await host.shutdown();
+  }
+});
+
+test("a WebAssembly trap retires the worker, and the batch is translated on a fresh one", async () => {
+  workers.length = 0;
+  const host = new EngineHost();
+  fakeStore(host as unknown as { store: Record<string, unknown> });
+  try {
+    await host.translate("es", "en", ["uno"]);
+    trapsLeft = 1;
+    const result = (await host.translate("es", "en", ["dos"])) as { fragments: string[] };
+    assert.deepEqual(result.fragments, ["EN(dos)"], "the batch was not retried after the trap");
+    assert.equal(workers.length, 2, "the trapped worker kept serving");
+    assert.ok(workers[0]!.terminated, "the trapped worker was left running");
+    const fresh = workers[1]!.seen.map((m) => m.type);
+    assert.ok(fresh.indexOf("load-route") >= 0 && fresh.indexOf("load-route") < fresh.indexOf("translate"), `the fresh worker was not given the route first: ${fresh.join(",")}`);
+
+    // A trap on the retry too: that batch fails in words, and the next one starts clean.
+    trapsLeft = 2;
+    await assert.rejects(host.translate("es", "en", ["tres"]), /translation engine crashed \(RuntimeError: memory access out of bounds\)/);
+    assert.equal(workers.length, 3, "a batch that trapped twice was tried more than twice");
+    const after = (await host.translate("es", "en", ["cuatro"])) as { fragments: string[] };
+    assert.deepEqual(after.fragments, ["EN(cuatro)"]);
+    assert.equal(workers.length, 4, "the batch after a double trap did not get a fresh worker");
+  } finally {
+    trapsLeft = 0;
     await host.shutdown();
   }
 });
