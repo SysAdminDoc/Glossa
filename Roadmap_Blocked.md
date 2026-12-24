@@ -68,3 +68,27 @@ Original item, for the record:
   Touches: release assets (the existing Chrome ZIP), store listing text and screenshots (docs/screenshots already exist), README install section, a privacy-policy page the stores ask for (README "What is sent" covers the content).
   Acceptance: both listings are live, a store install translates the es fixture, and the README links them.
   Complexity: S
+
+## G-75 — Drop the fresh-instance workaround once Mozilla ships a fixed engine
+
+**Blocked on: Mozilla.** The workaround guards against an uninitialised field in the v0.6.0
+engine (Mozilla's translations repo, issue 1488), and the only way past it is a fixed binary.
+On 2026-12-24 `translations-wasm-v2` still holds exactly one record, version 4.0 (id
+ce71828c, attachment hash 327fcfc7), the one `vendor/bergamot/engine.lock.json` pins.
+
+Recommendation: keep the restart, because it costs about 380 ms only when a new language arrives
+after a translation, and the behaviour it guards against is undefined rather than merely slow.
+Check the collection at each release; when a newer record appears, bump the lock with
+`npm run engine:fetch`, remove the restart in the same change and run the memory smoke. Fallback
+if the restart ever costs more than it saves: limit it to pivot routes, where the issue's
+reproduction lives.
+
+To unblock: a `translations-wasm-v2` record newer than 4.0 that includes the fix.
+
+Original item, for the record:
+
+- [ ] P3 — G-75 — Drop the fresh-instance workaround once Mozilla ships a fixed engine
+  Why: G-70 starts a new engine instance whenever a model has to be built after a translation, because the pinned v0.6.0 binary leaves `TextProcessor::maxLengthBreak_` uninitialised (Mozilla's translations repo, issue 1488). It costs about 380 ms each time a new language arrives (758 ms against 377 ms, measured 2026-12-24) and reloads up to two models. In Glossa's setup the defect didn't show on 2026-12-24 (the issue's exact calls, `html` true and false, gave identical output with the restart bypassed), so the workaround is a guard against undefined behaviour, not a fix for a reproduced failure.
+  Touches: vendor/bergamot/engine.lock.json and the vendored glue (`npm run engine:fetch`), src/engine/engine-host.ts `loadRoute` (the restart block and its comment), src/engine/bergamot.worker.ts (`translatedAny`), tests/engine-host.test.ts (the fresh-worker test becomes "a new model loads into the running worker").
+  Acceptance: a `translations-wasm-v2` record with the fix is published; the lock is bumped and the workaround removed in the same change; the memory smoke passes.
+  Complexity: S

@@ -60,12 +60,6 @@ Added 2026-12-24 from the research pass in RESEARCH.md. Ids continue from G-59.
 
 ### P3
 
-- [ ] P3 — G-75 — Drop the fresh-instance workaround once Mozilla ships a fixed engine
-  Why: G-70 starts a new engine instance whenever a model has to be built after a translation, because the pinned v0.6.0 binary leaves `TextProcessor::maxLengthBreak_` uninitialised (Mozilla's translations repo, issue 1488). It costs about 380 ms each time a new language arrives (758 ms against 377 ms, measured 2026-12-24) and reloads up to two models. In Glossa's setup the defect didn't show on 2026-12-24 (the issue's exact calls, `html` true and false, gave identical output with the restart bypassed), so the workaround is a guard against undefined behaviour, not a fix for a reproduced failure.
-  Touches: vendor/bergamot/engine.lock.json and the vendored glue (`npm run engine:fetch`), src/engine/engine-host.ts `loadRoute` (the restart block and its comment), src/engine/bergamot.worker.ts (`translatedAny`), tests/engine-host.test.ts (the fresh-worker test becomes "a new model loads into the running worker").
-  Acceptance: a `translations-wasm-v2` record with the fix is published; the lock is bumped and the workaround removed in the same change; the memory smoke passes.
-  Complexity: S
-
 - [ ] P3 — G-66 — Language names in the interface language
   Why: the interface ships in de, en, es, fr, ja and zh_CN, but every language name comes from the English table in src/shared/languages.ts. A German reader picks "Japanese" from a German menu. The table's header comment rejects `Intl.DisplayNames` because it is inconsistent for script-tagged codes. That reason covers `zh-Hans` and `zh-Hant`, not the other 57 catalog codes.
   Evidence: the header comment and `languageName` in src/shared/languages.ts; its call sites in src/options/options.ts, src/popup/popup.ts and the context-menu title in src/background/background.ts; the six `_locales` folders.
@@ -112,8 +106,5 @@ Added 2026-12-24 from the research pass in RESEARCH.md. Ids continue from G-59.
 
 ### Notes on existing items
 
-- G-58: PR #4 (open, mergeable, 2026-12-18) does exactly this. Its lockfile also lifts `ws` to 8.23.2, past GHSA-37g9-w4hg-h9qr (high, published 2026-12-01, which G-58 does not name). happy-dom 21.0.0 disables CSS and iframe loading by default. No unit test references `frame.html` or a stylesheet (grep 2026-12-24), so that change should not bite; running the suite on the PR confirms it.
-- G-56: the 2026-12-24 census (registry generated 2026-12-24T00:44Z) still lacks az→en 3.1. The other six registry misses are older versions whose newer version is present.
-- G-59: Chrome's documentation, updated 2026-12-02, confirms both behaviours the existing pack claim (`ChromeEngine.claimPack`, G-10) is built around: `NotAllowedError` without user activation, and every pair reported "downloadable" until a site creates a translator for it. Chrome stable 159.0.8154.113 (2026-12-17) is the version to re-run the smoke on, and 160 has been in early stable since 2026-12-09 (160.0.8195.19), with no Translator change in its release notes.
 - G-16: read-frog v1.64.0 (2026-12-01) put an "Open in Read Frog" button over Chrome's and Edge's PDF viewer, a smaller first step than translating inside the viewer. kiss-translator v2.2.0 (2026-11-09) translates PDF and EPUB files.
 - G-17: read-frog #1169 (Firefox for Android support) has 6 thumbs-up and 23 comments, and TranslateLocally for the Browser has had the same request open since 2022 (#63).
