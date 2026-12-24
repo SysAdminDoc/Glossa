@@ -60,13 +60,6 @@ Added 2026-12-24 from the research pass in RESEARCH.md. Ids continue from G-59.
 
 ### P3
 
-- [ ] P3 — G-74 — SECURITY.md and CONTRIBUTING.md
-  Why: two outside contributors have sent PRs (#2, #4) and #5's reporter debugged the content script with breakpoints, but the repository tracks no SECURITY, CONTRIBUTING or `.github` file. A reporter of a renderer escape (the G-61 class of bug) has no private channel, so it would land as a public issue.
-  Evidence: `git ls-files` at HEAD `6eef4b7` (no SECURITY.md, CONTRIBUTING.md or `.github/`); PR #2 and PR #4 by the same outside contributor.
-  Touches: SECURITY.md (report through GitHub's private vulnerability reporting, turned on for the repository), CONTRIBUTING.md (`npm run verify`, the smoke commands, the firewall note from the README, one change per PR), README (one line linking both).
-  Acceptance: both files are on main, GitHub shows "Report a vulnerability" on the Security tab, and the README links them.
-  Complexity: S
-
 - [ ] P3 — G-67 — Chrome engine: split a block that exceeds Chrome's input quota
   Why: a block longer than Chrome's per-call quota comes back untranslated with a "too long" notice: `describeFailure` in src/engine/chrome-translator.ts maps `QuotaExceededError` to `CHROME_TOO_LONG`. So the long paragraphs a reader most wants translated are the ones left in the source language. Chrome's documentation says to call `measureInputUsage()` first and split long input.
   Evidence: Chrome Translator API documentation (updated 2026-12-02); `translate` in chrome-translator.ts (`Promise.allSettled`, with the first failure becoming the notice); src/shared/translator.d.ts declares no `measureInputUsage`.

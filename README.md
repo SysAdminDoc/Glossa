@@ -172,6 +172,14 @@ Serve the directory over HTTPS with any static file server. Then paste its addre
 
 The mirror's catalog becomes the authority for the hashes. A mirror someone else runs could serve models that match its own catalog, so only use one you trust.
 
+## Security
+
+If you find a way for a page to run script through Glossa's translated output, or for a model to get past the hash check, please report it privately with [Report a vulnerability](https://github.com/SysAdminDoc/Glossa/security/advisories/new) on the Security tab instead of opening an issue. The report stays private until a fix is out.
+
+## Contributing
+
+Pull requests are welcome. Keep each one to a single change and run `npm run verify` before sending it. For anything that touches the popup, the content script or the engine, `npm run smoke` is worth a run too, and [Build from source](#build-from-source) covers the firewall setting it may need.
+
 ## Licenses
 
 Glossa is MIT. The Bergamot engine (`bergamot-translator.js` and `bergamot-translator.wasm`) and the language models are Mozilla Public License 2.0, and the license text ships in every build as `LICENSE.bergamot.txt`. See [vendor/bergamot/README.md](vendor/bergamot/README.md) for how the engine is pinned and updated.
