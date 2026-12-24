@@ -110,25 +110,6 @@ Added 2026-12-24 from the research pass in RESEARCH.md. Ids continue from G-59.
 
 ### P1
 
-- [ ] P1 — G-70 — Build every model on a fresh engine instance until Mozilla ships a fixed engine
-  Why: the Bergamot build Glossa pins has an open defect: a model built after earlier translations in the same WebAssembly instance reads a leftover value for `max-length-break`, so it either traps with "memory access out of bounds" or quietly cuts sentences every 15 or so tokens ("l'année prochaine" became "the 'year next" in the reporter's app). Glossa's worker keeps up to three models and builds a missing one into the running instance on `load-route`. A pivot route after a direct one (es→en, then es→fr through English), a mixed-language page, or the options page's Download all build a model after earlier work. The memory smoke runs exactly that sequence and checks only heap size, so nothing would notice the worse output.
-  Evidence:
-  - mozilla/translations#1488 (open, filed 2026-11-18): deterministic in Chromium, Firefox and WebKit. Creating the second model before the first translation doesn't trigger it.
-  - The 2026-12-05 comment on #1488 traces it to the WASM `TextProcessor` constructor never setting `maxLengthBreak_`. No fix PR as of 2026-12-24.
-  - `vendor/bergamot/engine.lock.json` pins wasm sha256 `f38ef807636a7c994afedaab7ff8ffe0d590d21897f05139f747b80fd7bbe926`, the binary named in the report, and `bergamot.worker.ts` passes the same `max-length-break: 128`.
-  Touches:
-  - src/engine/engine-host.ts `ensureRoute`: when the route needs a model the worker doesn't hold and this worker has run any translation, terminate it, start a fresh one, and load every model of the route before its first translation. A route whose models are all loaded keeps the worker.
-  - src/engine/bergamot.worker.ts: report in `status` whether the instance has translated anything, so the host doesn't have to guess.
-  - tests/engine-host.test.ts.
-  - tests/smoke/memory.smoke.mjs, or a new engine smoke that compares output.
-  Acceptance:
-  - Unit: with a stub worker, translating es→en and then asking for es→fr starts a new worker before en→fr is loaded. Asking for es→en again doesn't.
-  - Smoke: a fixed Spanish paragraph translated es→fr on a fresh profile, and again after a long es→en batch in the same session, comes back byte-identical.
-  - The exact sequence from #1488 (es→en "Aunque llovía a cántaros, los niños salieron a jugar al jardín y volvieron empapados pero felices.", then en→fr ".") doesn't trap.
-  - The memory smoke's peak heap doesn't rise.
-  - When Mozilla publishes a `translations-wasm-v2` record with the fix, bump `engine.lock.json` and remove the workaround in the same change.
-  Complexity: M
-
 - [ ] P1 — G-71 — Treat a WebAssembly trap as a dead engine: restart the worker and retry once
   Why: the worker's `onmessage` catches every exception from `service.translate` and answers `{ ok: false }`, so a `RuntimeError: memory access out of bounds` reaches `EngineHost.translate` as an ordinary error. There `workerDied` is false, so nothing restarts, and the same broken instance serves every later batch until the idle timer closes it. #1488 shows such traps can be deterministic for some inputs, and G-70 removes only the trigger we know about.
   Evidence: mozilla/translations#1488; code read of `translate` in src/engine/engine-host.ts (`workerDied = workerBefore !== null && this.worker === null`, `MAX_RESTARTS = 1`) and of the `onmessage` catch in src/engine/bergamot.worker.ts.
@@ -230,6 +211,12 @@ Added 2026-12-24 from the research pass in RESEARCH.md. Ids continue from G-59.
   Complexity: S
 
 ### P3
+
+- [ ] P3 — G-75 — Drop the fresh-instance workaround once Mozilla ships a fixed engine
+  Why: G-70 starts a new engine instance whenever a model has to be built after a translation, because the pinned v0.6.0 binary leaves `TextProcessor::maxLengthBreak_` uninitialised (Mozilla's translations repo, issue 1488). It costs about 380 ms each time a new language arrives (758 ms against 377 ms, measured 2026-12-24) and reloads up to two models. In Glossa's setup the defect didn't show on 2026-12-24 (the issue's exact calls, `html` true and false, gave identical output with the restart bypassed), so the workaround is a guard against undefined behaviour, not a fix for a reproduced failure.
+  Touches: vendor/bergamot/engine.lock.json and the vendored glue (`npm run engine:fetch`), src/engine/engine-host.ts `loadRoute` (the restart block and its comment), src/engine/bergamot.worker.ts (`translatedAny`), tests/engine-host.test.ts (the fresh-worker test becomes "a new model loads into the running worker").
+  Acceptance: a `translations-wasm-v2` record with the fix is published; the lock is bumped and the workaround removed in the same change; the memory smoke passes.
+  Complexity: S
 
 - [ ] P3 — G-66 — Language names in the interface language
   Why: the interface ships in de, en, es, fr, ja and zh_CN, but every language name comes from the English table in src/shared/languages.ts. A German reader picks "Japanese" from a German menu. The table's header comment rejects `Intl.DisplayNames` because it is inconsistent for script-tagged codes. That reason covers `zh-Hans` and `zh-Hant`, not the other 57 catalog codes.

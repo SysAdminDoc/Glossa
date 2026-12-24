@@ -101,7 +101,8 @@ const model = (source: string, target: string) => ({
   modelName: `model.${source}${target}.intgemm.alphas.bin`,
   files: { model: new ArrayBuffer(8), lex: new ArrayBuffer(8), vocab: new ArrayBuffer(8) }
 });
-const status = () => send({ type: "status" }) as Promise<{ loaded: string[]; models: string[]; heapBytes: number }>;
+const status = () =>
+  send({ type: "status" }) as Promise<{ loaded: string[]; models: string[]; heapBytes: number; translated: boolean; recent: string[] }>;
 
 await send({ type: "init", wasm: new ArrayBuffer(8) });
 
@@ -113,8 +114,13 @@ test("a pivot route uses the model its direct route already loaded", async () =>
   assert.deepEqual(now.loaded, ["es->en", "es->en|en->fr"]);
   assert.deepEqual(now.models, ["es->en", "en->fr"]);
   assert.equal(now.heapBytes, 64, "the heap size is not reported");
+  assert.equal(now.translated, false, "an instance that only built models says it has translated");
   const answer = (await send({ type: "translate", routeKey: "es->en|en->fr", fragments: ["hola"], html: false })) as { fragments: string[] };
   assert.deepEqual(answer.fragments, ["fr[en[hola]]"]);
+  // The host reads these to decide when a model needs a fresh instance, and what to bring back.
+  const after = await status();
+  assert.equal(after.translated, true);
+  assert.deepEqual(after.recent, ["es->en|en->fr", "es->en"]);
 });
 
 test("a third model fits beside a pivot route, and a fourth evicts the one used longest ago", async () => {

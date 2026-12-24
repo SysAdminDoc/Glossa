@@ -22,7 +22,7 @@ import { ModelStore, type PairBytes } from "./model-store.ts";
 import { ChromeEngine } from "./chrome-translator.ts";
 import { prepareForEngine, restoreEdges } from "./text-prep.ts";
 import { referenceScore, type HopQuality } from "../shared/quality.ts";
-import type { WorkerModelInput, WorkerRequest, WorkerResponse } from "./bergamot.worker.ts";
+import type { WorkerModelInput, WorkerRequest, WorkerResponse, WorkerStatus } from "./bergamot.worker.ts";
 
 // The engine host runs wherever a Worker can live long enough to keep a 40 MB model warm:
 // Chrome's offscreen document, or Firefox's background page. It serialises translation requests
@@ -77,6 +77,10 @@ export class EngineHost {
   private readonly pending = new Map<number, Pending>();
   private readonly loadedRoutes = new Set<string>();
   private readonly routeLoads = new Map<string, Promise<string>>();
+  // The files behind each loaded route, so a fresh worker can be given back what the old one held.
+  private readonly routeFiles = new Map<string, PairFiles[]>();
+  // Route loads run one at a time: one of them may replace the worker the others are loading into.
+  private loadLock: Promise<unknown> = Promise.resolve();
   private queue: Promise<unknown> = Promise.resolve();
   // The refresh interval is a setting, and the host cannot read settings on Chrome, so each request
   // brings the current value with it.
@@ -212,9 +216,12 @@ export class EngineHost {
       let restarts = 0;
       let reloaded = false;
       for (;;) {
-        const workerBefore = this.worker;
+        let workerBefore = this.worker;
         try {
           const routeKey = await this.ensureRoute(sourceLanguage, targetLanguage, environment);
+          // A worker replaced on purpose to build a model is not a death. One replaced from here on
+          // is: a route load from the settings page can start a fresh worker while this batch runs.
+          workerBefore = this.worker;
           try {
             return await this.call({ type: "translate", id: 0, routeKey, fragments, html: true });
           } catch (error) {
@@ -228,7 +235,7 @@ export class EngineHost {
         } catch (error) {
           // Only a worker that actually died is worth restarting for. A missing model or an
           // unsupported processor fails the same way however many times it is asked.
-          const workerDied = workerBefore !== null && this.worker === null;
+          const workerDied = workerBefore !== null && this.worker !== workerBefore;
           if (!workerDied || restarts >= MAX_RESTARTS) throw error;
           restarts++;
         }
@@ -259,17 +266,11 @@ export class EngineHost {
       clearTimeout(this.idleTimer);
       this.idleTimer = null;
     }
-    this.worker?.terminate();
-    this.worker = null;
-    this.workerReady = null;
-    this.loadedRoutes.clear();
+    this.stopWorker("The translation engine was shut down");
     this.chrome.release();
-    // Anything still waiting on the worker has to be told, or its caller waits for an answer that
-    // can never come and the queue behind it never moves again.
-    const stopped = new Error("The translation engine was shut down");
-    for (const pending of this.pending.values()) pending.reject(stopped);
-    this.pending.clear();
     this.routeLoads.clear();
+    this.routeFiles.clear();
+    this.loadLock = Promise.resolve();
     this.queue = Promise.resolve();
     // On Chrome the host runs inside an offscreen document that would otherwise live until the
     // browser exits. That document has no access to chrome.offscreen (only chrome.runtime), so it
@@ -376,29 +377,46 @@ export class EngineHost {
 
     const inFlight = this.routeLoads.get(routeKey);
     if (inFlight) return inFlight;
-    const load = this.loadRoute(routeKey, route).finally(() => this.routeLoads.delete(routeKey));
+    const load = this.loadLock
+      .then(() => (this.loadedRoutes.has(routeKey) ? routeKey : this.loadRoute(routeKey, route)))
+      .finally(() => this.routeLoads.delete(routeKey));
     this.routeLoads.set(routeKey, load);
+    this.loadLock = load.catch(() => undefined);
     return load;
   }
 
   private async loadRoute(routeKey: string, route: PairFiles[]): Promise<string> {
     await this.ensureWorker();
-    const models: WorkerModelInput[] = [];
-    const transfer: ArrayBuffer[] = [];
-    for (const pair of route) {
-      const key = pairKey(pair.sourceLanguage, pair.targetLanguage);
-      const bytes = await this.store.ensurePair(pair, (event) => this.broadcast(event));
-      this.broadcast({ pairKey: key, phase: "load", file: null, loadedBytes: 0, totalBytes: 0 });
-      const files = copyForTransfer(bytes, transfer);
-      models.push({
-        sourceLanguage: pair.sourceLanguage,
-        targetLanguage: pair.targetLanguage,
-        modelName: (pair.records.model as ModelRecord).name,
-        files
-      });
+    const keys = route.map((pair) => pairKey(pair.sourceLanguage, pair.targetLanguage));
+    const status = (await this.call({ type: "status", id: 0 })) as WorkerStatus;
+    // The pinned engine builds a broken model into an instance that has already translated
+    // (mozilla/translations issue 1488): it traps, or cuts every sentence into pieces. So a model
+    // that has to be built then gets a fresh instance, which first takes back the routes the old one
+    // held, as many as fit beside this one, all before anything is translated on it. Going back to
+    // the language before then costs nothing. Remove this when the pinned engine has the fix.
+    const reload: Array<[string, PairFiles[]]> = [];
+    if (status.translated && keys.some((key) => !status.models.includes(key))) {
+      let room = status.capacity - keys.length;
+      const held = new Set(keys);
+      for (const previous of status.recent) {
+        const files = this.routeFiles.get(previous);
+        if (!files || previous === routeKey) continue;
+        const extra = files.map((pair) => pairKey(pair.sourceLanguage, pair.targetLanguage)).filter((key) => !held.has(key));
+        if (extra.length > room) continue;
+        room -= extra.length;
+        for (const key of extra) held.add(key);
+        // Least recent first, so the fresh worker's own order of use matches the old one's.
+        reload.unshift([previous, files]);
+      }
+      this.stopWorker("The translation engine was restarted to load another language");
+      await this.ensureWorker();
     }
     try {
-      await this.call({ type: "load-route", id: 0, routeKey, models }, transfer);
+      for (const [previous, files] of reload) {
+        // Best effort: a route that cannot come back is loaded again when a page asks for it.
+        await this.sendRoute(previous, files, false).catch(() => undefined);
+      }
+      await this.sendRoute(routeKey, route, true);
     } finally {
       // The worker makes room before it builds, so a load that failed can still have let other
       // routes go. Its own list is the truth either way.
@@ -416,14 +434,48 @@ export class EngineHost {
     return routeKey;
   }
 
+  // Hand the worker one route's model files. `announce` is for the route someone is waiting on; the
+  // routes a fresh worker takes back are loaded without a word to the popup.
+  private async sendRoute(routeKey: string, route: PairFiles[], announce: boolean): Promise<void> {
+    const models: WorkerModelInput[] = [];
+    const transfer: ArrayBuffer[] = [];
+    for (const pair of route) {
+      const key = pairKey(pair.sourceLanguage, pair.targetLanguage);
+      const bytes = await this.store.ensurePair(pair, announce ? (event) => this.broadcast(event) : () => undefined);
+      if (announce) this.broadcast({ pairKey: key, phase: "load", file: null, loadedBytes: 0, totalBytes: 0 });
+      const files = copyForTransfer(bytes, transfer);
+      models.push({
+        sourceLanguage: pair.sourceLanguage,
+        targetLanguage: pair.targetLanguage,
+        modelName: (pair.records.model as ModelRecord).name,
+        files
+      });
+    }
+    await this.call({ type: "load-route", id: 0, routeKey, models }, transfer);
+    this.routeFiles.set(routeKey, route);
+  }
+
   private async syncLoadedRoutes(): Promise<void> {
     this.loadedRoutes.clear();
     try {
-      const status = (await this.call({ type: "status", id: 0 })) as { loaded: string[] };
+      const status = (await this.call({ type: "status", id: 0 })) as WorkerStatus;
       for (const key of status.loaded) this.loadedRoutes.add(key);
     } catch {
       // No worker to ask: nothing counts as loaded, and the next request loads what it needs.
     }
+    for (const key of this.routeFiles.keys()) if (!this.loadedRoutes.has(key)) this.routeFiles.delete(key);
+  }
+
+  // Throw the worker away with everything it holds. A call still waiting on it has to be told, or
+  // its caller waits for an answer that can never come and the queue behind it never moves again.
+  private stopWorker(reason: string): void {
+    this.worker?.terminate();
+    this.worker = null;
+    this.workerReady = null;
+    this.loadedRoutes.clear();
+    const stopped = new Error(reason);
+    for (const pending of this.pending.values()) pending.reject(stopped);
+    this.pending.clear();
   }
 
   private ensureWorker(): Promise<void> {

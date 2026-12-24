@@ -54,6 +54,16 @@ export type WorkerResponse =
   | { id: number; ok: true; result: unknown }
   | { id: number; ok: false; error: string };
 
+export interface WorkerStatus {
+  engine: boolean;
+  loaded: string[];
+  models: string[];
+  heapBytes: number;
+  translated: boolean;
+  recent: string[];
+  capacity: number;
+}
+
 interface LoadedModel {
   model: BergamotTranslationModel;
   memory: BergamotAlignedMemory[];
@@ -65,9 +75,17 @@ let service: InstanceType<BergamotModule["BlockingService"]> | null = null;
 // Models by language pair ("es->en"), and each loaded route as the pairs it runs through, in order.
 const models = new Map<string, LoadedModel>();
 const routes = new Map<string, string[]>();
+// When each route was last loaded or used, on the same clock, so a host that has to start over on a
+// fresh instance can bring back the routes that matter most first.
+const routeUsed = new Map<string, number>();
 // Orders uses for eviction. A count, not the time: two uses in the same millisecond still have an
 // order, and the one used first is the one that goes.
 let clock = 0;
+// Whether this instance has run a translation. The engine build Glossa pins has a defect
+// (mozilla/translations issue 1488): a model built after any translation in the same instance reads
+// an uninitialised `max-length-break`, and then traps or chops sentences into pieces. The host reads
+// this to decide when a new model needs a fresh instance.
+let translatedAny = false;
 
 workerSelf.importScripts("bergamot-translator.js");
 
@@ -106,8 +124,12 @@ async function handle(message: WorkerRequest): Promise<unknown> {
         engine: Boolean(bergamot),
         loaded: [...routes.keys()],
         models: [...models.keys()],
-        heapBytes: bergamot?.HEAP8?.buffer.byteLength ?? 0
-      };
+        heapBytes: bergamot?.HEAP8?.buffer.byteLength ?? 0,
+        translated: translatedAny,
+        // Loaded routes, the one used most recently first.
+        recent: [...routes.keys()].sort((a, b) => (routeUsed.get(b) ?? 0) - (routeUsed.get(a) ?? 0)),
+        capacity: MAX_LOADED_MODELS
+      } satisfies WorkerStatus;
   }
 }
 
@@ -183,6 +205,7 @@ function loadRoute(routeKey: string, inputs: WorkerModelInput[]): void {
   const now = ++clock;
   for (const key of keys) models.get(key)!.lastUsed = now;
   routes.set(routeKey, keys);
+  routeUsed.set(routeKey, now);
 }
 
 function constructModel(
@@ -271,7 +294,10 @@ function dropModel(key: string): void {
   for (const block of entry.memory) block.delete();
   models.delete(key);
   for (const [routeKey, keys] of routes) {
-    if (keys.includes(key)) routes.delete(routeKey);
+    if (keys.includes(key)) {
+      routes.delete(routeKey);
+      routeUsed.delete(routeKey);
+    }
   }
 }
 
@@ -280,6 +306,7 @@ function unloadRoute(routeKey: string): void {
   const keys = routes.get(routeKey);
   if (!keys) return;
   routes.delete(routeKey);
+  routeUsed.delete(routeKey);
   const inUse = new Set([...routes.values()].flat());
   for (const key of keys) {
     if (!inUse.has(key)) dropModel(key);
@@ -295,6 +322,7 @@ function translate(routeKey: string, fragments: string[], html: boolean): { frag
   const loaded = route as LoadedModel[];
   const now = ++clock;
   for (const entry of loaded) entry.lastUsed = now;
+  routeUsed.set(routeKey, now);
 
   // Empty inputs crash the decoder; keep their slots and skip them.
   const indices: number[] = [];
@@ -311,6 +339,7 @@ function translate(routeKey: string, fragments: string[], html: boolean): { frag
       options.push_back({ qualityScores: false, alignment: html, html });
     });
     if (messages.size() > 0) {
+      translatedAny = true;
       responses =
         loaded.length === 1
           ? service!.translate(loaded[0]!.model, messages, options)

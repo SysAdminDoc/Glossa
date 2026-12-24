@@ -10,6 +10,7 @@ interface FakeRequest {
   id: number;
   routeKey?: string;
   fragments?: string[];
+  models?: Array<{ sourceLanguage: string; targetLanguage: string }>;
 }
 
 const workers: FakeWorker[] = [];
@@ -31,6 +32,11 @@ class FakeWorker {
   terminated = false;
   // Set to make the next translate look like a worker that aborted instead of answering.
   crashOnTranslate = false;
+  // What a real worker keeps: the models it built, its routes in order of use, and whether it has
+  // translated anything yet.
+  readonly models = new Set<string>();
+  readonly routes: string[] = [];
+  translated = false;
 
   constructor() {
     workers.push(this);
@@ -52,9 +58,17 @@ class FakeWorker {
         this.onmessage?.({ data: { id: message.id, ok: false, error: "Error: Marian could not read the model" } });
         return;
       }
+      if (message.type === "load-route") {
+        for (const model of message.models ?? []) this.models.add(`${model.sourceLanguage}->${model.targetLanguage}`);
+        this.use(message.routeKey ?? "");
+      }
+      if (message.type === "translate") {
+        this.translated = true;
+        this.use(message.routeKey ?? "");
+      }
       const result =
         message.type === "status"
-          ? { loaded: [message.routeKey ?? "es->en"] }
+          ? { loaded: [...this.routes], models: [...this.models], translated: this.translated, recent: [...this.routes].reverse(), capacity: 3 }
           : message.type === "translate"
             ? { fragments: (message.fragments ?? []).map((f) => `EN(${f})`), inferenceMs: 1 }
             : {};
@@ -66,6 +80,12 @@ class FakeWorker {
 
   terminate(): void {
     this.terminated = true;
+  }
+
+  private use(routeKey: string): void {
+    const at = this.routes.indexOf(routeKey);
+    if (at >= 0) this.routes.splice(at, 1);
+    this.routes.push(routeKey);
   }
 }
 
@@ -318,4 +338,38 @@ test("a load that fails still reads back which routes the worker kept", async ()
   const seen = workers[0]!.seen.map((message) => message.type);
   assert.deepEqual(seen.slice(seen.indexOf("load-route")), ["load-route", "status"], "the host did not ask what the failed load left");
   await host.shutdown();
+});
+
+test("a model built after a translation gets a fresh worker, which takes back what the old one held", async () => {
+  workers.length = 0;
+  const host = new EngineHost();
+  fakeStore(host as unknown as { store: Record<string, unknown> });
+  (host.store as unknown as Record<string, unknown>)["getCatalog"] = async () => ({
+    fetchedAt: Date.now(),
+    records: [["es", "en"], ["en", "fr"], ["de", "en"]].flatMap(([source, target]) => [
+      record("model", source!, target!),
+      record("vocab", source!, target!)
+    ])
+  });
+  try {
+    // Models built before anything is translated are safe, so Download all stays on one worker.
+    await host.ensureRoute("es", "en");
+    await host.ensureRoute("es", "fr");
+    await host.translate("es", "fr", ["hola"]);
+    await host.translate("es", "en", ["hola"]);
+    assert.equal(workers.length, 1, "a worker was replaced although no model was built after a translation");
+    // de->en has to be built after translations: a fresh worker, given back the old routes first.
+    const result = (await host.translate("de", "en", ["hallo"])) as { fragments: string[] };
+    assert.deepEqual(result.fragments, ["EN(hallo)"]);
+    assert.equal(workers.length, 2, "the model was built into a worker that had already translated");
+    assert.ok(workers[0]!.terminated, "the old worker was left running");
+    const fresh = workers[1]!.seen.filter((m) => m.type !== "status").map((m) => (m.type === "load-route" ? `load ${m.routeKey}` : m.type));
+    assert.deepEqual(fresh, ["init", "load es->en|en->fr", "load es->en", "load de->en", "translate"]);
+    // Going back to Spanish costs nothing more.
+    await host.translate("es", "fr", ["adiós"]);
+    await host.translate("es", "en", ["adiós"]);
+    assert.equal(workers.length, 2, "going back to a language the old worker held started another worker");
+  } finally {
+    await host.shutdown();
+  }
 });
