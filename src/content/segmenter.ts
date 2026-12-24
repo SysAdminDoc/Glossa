@@ -368,6 +368,17 @@ function effectiveLang(start: Element | null): string | null {
 // Serialise a unit for the engine. Protected inline descendants become `var` placeholders that
 // Bergamot passes through untouched; the originals are returned so the renderer can put them
 // back by index. Clone and original are walked with the same selector, so indexes line up.
+function hasComment(element: Element): boolean {
+  return element.ownerDocument.createTreeWalker(element, NodeFilter.SHOW_COMMENT).nextNode() !== null;
+}
+
+function removeComments(root: Element): void {
+  const walker = root.ownerDocument.createTreeWalker(root, NodeFilter.SHOW_COMMENT);
+  const found: Node[] = [];
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) found.push(node);
+  for (const comment of found) comment.parentNode?.removeChild(comment);
+}
+
 // Inline code and kept glossary terms with space on both sides go to the engine readable, so it can
 // translate the sentence around them (src/engine/readable-holds.ts). Glued ones ("v1.<code>2</code>")
 // stay opaque, since the engine puts spaces around a word it reads, and so do long ones, where a
@@ -389,10 +400,14 @@ export function serializeUnit(element: Element, glossary?: Glossary | null): { h
   const holds: Hold[] = Array.from(element.querySelectorAll(HOLD_SELECTOR)).filter(outsideFields);
   const hasFields = element.querySelector(FORM_FIELD_SELECTOR) !== null;
   const source = unitText(element);
-  if (holds.length === 0 && !hasFields && !hasRuns(source, glossary)) {
+  const comments = hasComment(element);
+  if (holds.length === 0 && !hasFields && !comments && !hasRuns(source, glossary)) {
     return { html: element.innerHTML, holds, replaced: false };
   }
   const clone = element.cloneNode(true) as Element;
+  // Comments go nowhere. The engine would have to carry each one around the words it reorders
+  // (Bugzilla 1908933), and the page keeps its own, which "show original" puts back.
+  if (comments) removeComments(clone);
   const cloneHolds = Array.from(clone.querySelectorAll(HOLD_SELECTOR)).filter(outsideFields);
   // Before any placeholder or protected-text scan, so neither ever sees what is in a field.
   emptyFields(clone);

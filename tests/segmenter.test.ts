@@ -500,6 +500,22 @@ test("renderer bilingual mode appends a block and restore removes it", () => {
   assert.equal(p.innerHTML, 'Hola <a href="#x">mundo</a>, bienvenidos');
 });
 
+test("comments stay out of what the engine sees, and show original puts them back where they were", () => {
+  const original = `Uno <b>dos</b><!-- cita pendiente --> <i>tres</i> cuatro.`;
+  const body = load(`<p id="c">${original}</p>`);
+  const [segment] = collectSegments(body, options);
+  assert.ok(segment && segment.kind === "element");
+  assert.ok(!segment.html.includes("<!--"), `a comment reached the engine: ${segment.html}`);
+  const renderer = new Renderer();
+  const translated = segment.html.replace("Uno", "One").replace(">dos<", ">two<").replace(">tres<", ">three<").replace("cuatro.", "four.");
+  renderer.apply(segment, translated, { displayMode: "replace", showOriginalOnHover: false, targetLanguage: "en" });
+  const p = window.document.getElementById("c")!;
+  assert.equal(Array.from(p.children, (child) => `${child.tagName}:${child.textContent}`).join(" "), "B:two I:three");
+  assert.equal(p.textContent, "One two three four.");
+  renderer.restoreAll();
+  assert.equal(p.innerHTML, original);
+});
+
 test("renderer replace mode swaps children, keeps the original for hover, and restores exactly", () => {
   const body = load(`<h1 id="h">Bienvenido</h1>`);
   const [segment] = collectSegments(body, options);

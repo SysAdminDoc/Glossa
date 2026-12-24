@@ -60,16 +60,6 @@ Added 2026-12-24 from the research pass in RESEARCH.md. Ids continue from G-59.
 
 ### P2
 
-- [ ] P2 — G-64 — Leave HTML comments out of what the engine sees
-  Why: `serializeUnit` in src/content/segmenter.ts sends the unit's markup with its comments, both on the fast path (`element.innerHTML`) and on the clone path. The engine has to carry each comment around words it is reordering. Firefox has the same defect open, and Wikipedia editors leave comments beside citations, one of them wrapping hidden prose.
-  Evidence: Bugzilla 1908933, "Comments in inline tags cause issues with alignments" (NEW). On en.wikipedia.org/wiki/Genshin_Impact, 3 of 51 paragraphs have comments next to citations (2026-12-24). A grep of src for `<!--`, `COMMENT_NODE`, `createComment` and `SHOW_COMMENT` found no comment handling (2026-12-24).
-  Touches: src/content/segmenter.ts (`serializeUnit`: serialise a clone without comment nodes whenever the unit contains one), tests/segmenter.test.ts.
-  Acceptance:
-  - A unit with a comment between two inline elements is sent with no comment.
-  - Its translation renders with the same elements, in the same order, as a comment-free copy of the unit.
-  - "Show original" leaves the page's comments where they were.
-  Complexity: S
-
 - [ ] P2 — G-72 — Say so when a page opts out of translation as a whole, and offer to translate it anyway
   Why: with `translate="no"` or the `notranslate` class on `<html>` or `<body>`, `collectSegments` returns nothing, and `translatePage` in src/content/content.ts then sets `controller.state.translated = controller.state.lastError === null || controller.state.blocksDone > 0`, which is true with 0 blocks. The popup offers "Show original" for a page that never changed and says nothing about why. Linguist users hit the same wall. Honouring the page's opt-out stays the default; the reader just gets told, and gets a one-time way past it.
   Evidence: Linguist #591 ("Translation of a website with a .notranslate class on the HTML element", open since 2025-10-22, maintainer: "this case show how user may be confused"); code read of `translatePage` and `isProtected` in src/content/segmenter.ts at HEAD `6eef4b7`.
