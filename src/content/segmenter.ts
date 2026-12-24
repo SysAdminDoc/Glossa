@@ -419,12 +419,63 @@ const PROTECTED_PATTERN = [
 const PROTECTED_GATE = new RegExp(PROTECTED_PATTERN, "iu");
 const PROTECTED_SCANNER = new RegExp(PROTECTED_PATTERN, "giu");
 
+// Account, card and phone numbers, held whole when they check out: an IBAN by its mod-97 check
+// digits, a card number by Luhn, a phone number by its leading "+" and the 7 to 15 digits E.164
+// allows. The patterns above held these only in 4-digit pieces, so an IBAN's country code, check
+// digits and short tail went to the engine as prose, and an unspaced IBAN or `+34 912 345 678` went
+// whole. Firefox, which holds no digits, has dropped a character from an IBAN (Bugzilla 2104219).
+// Case-sensitive on purpose: an IBAN's letters are capitals.
+const CHECKED_PATTERN = [
+  "(?<iban>(?<![\\p{L}\\p{N}])[A-Z]{2}\\d{2}(?: ?[A-Z0-9]{4}){2,7}(?: ?[A-Z0-9]{1,3})?(?![\\p{L}\\p{N}]))",
+  "(?<card>(?<![\\p{L}\\p{N}])\\d{4}(?:[ -]\\d{4}){2,3}(?:[ -]\\d{1,3})?(?![\\p{L}\\p{N}])|(?<![\\p{L}\\p{N}])\\d{4}[ -]\\d{6}[ -]\\d{4,5}(?![\\p{L}\\p{N}]))",
+  "(?<phone>(?<![\\p{L}\\p{N}+])\\+\\d{1,3}(?:[ .-]?(?:\\(\\d{1,4}\\)|\\d{1,4}))(?:[ .-]?\\d{2,5}){1,5}(?![\\p{L}\\p{N}]))"
+].join("|");
+const CHECKED_GATE = new RegExp(CHECKED_PATTERN, "u");
+const CHECKED_SCANNER = new RegExp(CHECKED_PATTERN, "gu");
+
+function ibanValid(candidate: string): boolean {
+  const iban = candidate.replace(/ /g, "");
+  if (iban.length < 15 || iban.length > 34) return false;
+  let remainder = 0;
+  for (const char of iban.slice(4) + iban.slice(0, 4)) {
+    const value = char >= "A" ? char.charCodeAt(0) - 55 : Number(char);
+    remainder = ((value > 9 ? remainder * 100 : remainder * 10) + value) % 97;
+  }
+  return remainder === 1;
+}
+
+function luhnValid(candidate: string): boolean {
+  const digits = candidate.replace(/\D/g, "");
+  if (digits.length < 13 || digits.length > 19) return false;
+  let sum = 0;
+  for (let i = 0; i < digits.length; i++) {
+    let digit = Number(digits[digits.length - 1 - i]);
+    if (i % 2 === 1) digit = digit * 2 > 9 ? digit * 2 - 9 : digit * 2;
+    sum += digit;
+  }
+  return sum % 10 === 0;
+}
+
+function phoneValid(candidate: string): boolean {
+  const digits = candidate.replace(/\D/g, "").length;
+  return digits >= 7 && digits <= 15;
+}
+
+// How much of a match passes its check, cut back a group at a time: a greedy match can take in the
+// next word ("ES91 2100 0418 4502 0005 1332 BBVA"). Zero when no start of it does.
+function checkedLength(match: string, valid: (candidate: string) => boolean): number {
+  for (let end = match.length; end > 0; end = Math.max(match.lastIndexOf(" ", end - 1), match.lastIndexOf("-", end - 1))) {
+    if (valid(match.slice(0, end))) return end;
+  }
+  return 0;
+}
+
 // Where the source text had whitespace next to a placeholder, so the renderer knows which side may
 // get a space back when the engine drops it. "v1.2.3" must not come back as "v 1.2.3".
 export const PAD_ATTRIBUTE = "data-glossa-pad";
 
 export function hasProtectedText(text: string): boolean {
-  return PROTECTED_GATE.test(text);
+  return PROTECTED_GATE.test(text) || CHECKED_GATE.test(text);
 }
 
 // A run of text to hold. `replacement` is the user's translation of a glossary term; null keeps the
@@ -462,10 +513,20 @@ function findRuns(text: string, glossary: Glossary | null | undefined): Run[] {
     }
     scanner.lastIndex = 0;
   }
-  if (hasProtectedText(text)) {
+  if (PROTECTED_GATE.test(text)) {
     PROTECTED_SCANNER.lastIndex = 0;
     for (let match = PROTECTED_SCANNER.exec(text); match; match = PROTECTED_SCANNER.exec(text)) {
       runs.push({ start: match.index, end: match.index + match[0].length, replacement: null, term: false });
+    }
+  }
+  // A checked number starts at or before the 4-digit pieces above, and is longer, so it wins.
+  if (CHECKED_GATE.test(text)) {
+    CHECKED_SCANNER.lastIndex = 0;
+    for (let match = CHECKED_SCANNER.exec(text); match; match = CHECKED_SCANNER.exec(text)) {
+      const groups = match.groups ?? {};
+      const valid = groups["iban"] ? ibanValid : groups["card"] ? luhnValid : phoneValid;
+      const length = checkedLength(match[0], valid);
+      if (length > 0) runs.push({ start: match.index, end: match.index + length, replacement: null, term: false });
     }
   }
   // A stable sort keeps a term ahead of a pattern of the same span.

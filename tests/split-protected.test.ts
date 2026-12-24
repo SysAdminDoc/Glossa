@@ -102,3 +102,27 @@ test("a split run the engine repeats does not repeat the page's ids", () => {
   assert.equal(window.document.querySelectorAll("#tail").length, 1, "the repeat carried the page's id");
   assert.equal(window.document.querySelectorAll("[data-glossa-id]").length, 0, "numbers were left on the page");
 });
+
+test("an IBAN, a card number and an international phone number each go out as one run and come back byte for byte", () => {
+  const values = ["DE89 3704 0044 0532 0130 00", "ES9121000418450200051332", "GB29 NWBK 6016 1331 9268 19", "+34 912 345 678", "+1 (555) 123-4567", "4111 1111 1111 1111"];
+  for (const value of values) {
+    const unit = unitOf(`<p id="p">Paga a ${value} antes del viernes.</p>`);
+    const held = unit.html.match(PLACEHOLDER) ?? [];
+    assert.equal(held.length, 1, `${value} went out as ${held.length} placeholders: ${unit.html}`);
+    assert.equal(visible(unit.html), "Paga a  antes del viernes.", `part of ${value} reached the engine`);
+    new Renderer().apply(unit, engine(unit.html, { "Paga a": "Pay", "antes del viernes.": "before Friday." }), replace);
+    assert.equal(byId("p").textContent, `Pay ${value} before Friday.`);
+  }
+  // A bank name after an IBAN looks like one more group of it, and is left out of the run.
+  const named = unitOf(`<p id="p">Paga a ES91 2100 0418 4502 0005 1332 BBVA antes del viernes.</p>`);
+  assert.equal(visible(named.html), "Paga a  BBVA antes del viernes.");
+});
+
+test("a look-alike whose check digits fail is not held as one run, and its sentence is still translated", () => {
+  for (const value of ["DE00 3704 0044 0532 0130 00", "4111 1111 1111 1112"]) {
+    const unit = unitOf(`<p id="p">Paga a ${value} antes del viernes.</p>`);
+    const whole = (unit.html.match(PLACEHOLDER) ?? []).some((placeholder) => placeholder.includes(value));
+    assert.ok(!whole, `${value} was held as one run although its check fails`);
+    assert.match(visible(unit.html), /^Paga a .* antes del viernes\.$/);
+  }
+});

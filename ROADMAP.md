@@ -108,30 +108,6 @@ Added 2026-09-10 from the research pass in RESEARCH.md. Ids continue from G-17.
 
 Added 2026-12-24 from the research pass in RESEARCH.md. Ids continue from G-59.
 
-### P1
-
-- [ ] P1 — G-62 — Hold IBANs, card numbers and international phone numbers as one run
-  Why: `PROTECTED_PATTERN` in src/content/segmenter.ts holds these only in pieces:
-  - An IBAN becomes four separate 4-digit holds, and its country code, check digits and short tail go to the engine.
-  - An unspaced IBAN and `+34 912 345 678` are not held at all.
-  - A spaced card number becomes four unrelated holds.
-  Whatever is not held goes through the same Mozilla models Firefox uses, and Firefox, which holds no digits at all, has been seen to drop or change characters in account numbers.
-  Evidence:
-  - Bugzilla 2104219 (filed 2026-12-10): Firefox page translation altered an IBAN, BIC and beneficiary name in webmail, and the IBAN came out 21 characters instead of 22.
-  - Bugzilla 2074034: digits corrupted, ru→en.
-  - Probe of a copy of `PROTECTED_PATTERN` on 2026-12-24; results in RESEARCH.md.
-  Touches:
-  - src/content/segmenter.ts, `PROTECTED_PATTERN` and the run finder `findRuns`:
-    - an IBAN shape checked with mod-97;
-    - a card-number shape checked with Luhn;
-    - a phone shape that starts with `+` and allows spaces, dots, dashes and one parenthesised group.
-  - tests/split-protected.test.ts or tests/segmenter.test.ts.
-  Acceptance:
-  - Unit tests show each of these held as a single run and restored byte for byte: `DE89 3704 0044 0532 0130 00`, `ES9121000418450200051332`, `GB29 NWBK 6016 1331 9268 19`, `+34 912 345 678`, `+1 (555) 123-4567`, and a spaced Luhn-valid 16-digit card number.
-  - A sentence containing a look-alike with a failing checksum is still translated.
-  - Existing version, date, URL and email holds are unchanged.
-  Complexity: S
-
 ### P2
 
 - [ ] P2 — G-63 — Filipino and Uyghur: names, right-to-left, and the `fil` tag
