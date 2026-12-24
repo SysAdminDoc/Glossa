@@ -4,13 +4,6 @@ Open work only. Items come from the 2026-09-10 research pass (see RESEARCH.md) a
 
 ## P2
 
-- [ ] G-58 — Refresh the two test-only packages GitHub has advisories for
-  Why: happy-dom (the DOM the unit tests run in) and brace-expansion had 4 high and 3 moderate advisories open on 2026-12-07. Both are development dependencies and neither ships in the extension, so nobody using Glossa is exposed, but the tests do parse fixture HTML with happy-dom.
-  Evidence: the advisory list on the repository, read after the 2026-12-07 push. happy-dom is fixed in 21.0.4, brace-expansion in 5.0.12.
-  Touches: package.json, package-lock.json, and any unit test that leans on happy-dom 20 behaviour (21 is a major version)
-  Acceptance: both advisories close and the unit suite passes on the new versions.
-  Complexity: S
-
 - [ ] G-59 — Chrome engine: a pack Chrome never delivers leaves the page waiting with no error
   Why: on Chrome 158, a profile that has never finished a Translator download gets its first one refused (NotSupportedError after about a minute) or never answered, whoever asks, a plain web page included. Through Glossa the offscreen document's create() then never settles, so the page sits with every block pending and nothing tells the reader. Once Chrome has finished one download, the whole path works: the popup hands over at 0% and the page is translated in seconds.
   Evidence: release check on 2026-12-07 with Chrome 158.0.8127.89 headless. The chrome-engine smoke stalled six times in a row on fresh profiles, and warm-up downloads on fresh profiles were refused 7 of 9 times, from web pages and extension pages alike. The same smoke passed in 13 s on a profile with one finished download. Chrome 153 didn't do this in September. Playwright's default `--disable-component-update` also stops all component traffic (none at all in the net log), although the September runs passed with it.
