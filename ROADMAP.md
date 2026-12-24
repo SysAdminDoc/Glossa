@@ -58,16 +58,6 @@ Added 2026-09-10 from the research pass in RESEARCH.md. Ids continue from G-17.
 
 Added 2026-12-24 from the research pass in RESEARCH.md. Ids continue from G-59.
 
-### P2
-
-- [ ] P2 — G-73 — Chrome Web Store and Edge Add-ons listing (waits on the owner's yes)
-  Why: Glossa installs only as an unpacked ZIP. The README itself says Chromium refuses a self-signed CRX downloaded from the web, so there's no permanent, auto-updating install on Chrome, Edge or Brave. v0.4.0 has 19 Chrome ZIP and 9 CRX downloads (2026-12-24). Every pick in the 2026 translation roundups is a store install, and the one private, offline pick they name, Linguist, made Google its default and added telemetry in v7.1.0.
-  Recommend: publish to both stores as public listings under the existing Chrome Web Store publisher account, because it's the only route to updates for Chromium users and the README already has a section written for store reviewers. Risk: review questions about the model downloads, which that section answers (models are data, hash-checked against Mozilla's catalog). Fallback if the answer is no: keep the ZIP and say in the README why there's no store version.
-  Evidence: README "Install" and "For store reviewers" sections; release asset counts from the GitHub API on 2026-12-24; browsers.to's 2026 translation roundup; Linguist v7.1.0 release notes.
-  Touches: release assets (the existing Chrome ZIP), store listing text and screenshots (docs/screenshots already exist), README install section, a privacy-policy page the stores ask for (README "What is sent" covers the content).
-  Acceptance: both listings are live, a store install translates the es fixture, and the README links them.
-  Complexity: S
-
 ### P3
 
 - [ ] P3 — G-75 — Drop the fresh-instance workaround once Mozilla ships a fixed engine
