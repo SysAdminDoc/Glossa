@@ -407,3 +407,31 @@ test("a WebAssembly trap retires the worker, and the batch is translated on a fr
     await host.shutdown();
   }
 });
+
+test("a model the registry doesn't list yet gives way to the newest one it does, unless the newest is on disk", async () => {
+  workers.length = 0;
+  const host = new EngineHost();
+  fakeStore(host as unknown as { store: Record<string, unknown> });
+  const store = host.store as unknown as Record<string, unknown>;
+  const versioned = (version: string, hash: string) =>
+    ["model", "vocab"].map((fileType) => ({ ...record(fileType, "es", "en"), id: `${fileType}-${version}`, version, decompressedHash: hash }));
+  store["getCatalog"] = async () => ({ fetchedAt: Date.now(), records: [...versioned("3.0", "a".repeat(64)), ...versioned("3.1", "b".repeat(64))] });
+  store["registryModelHashes"] = async () => new Set(["a".repeat(64)]);
+  const fetched: string[] = [];
+  store["ensurePair"] = async (pair: { version: string }) => {
+    fetched.push(pair.version);
+    return { model: new ArrayBuffer(4), vocab: new ArrayBuffer(4) };
+  };
+  try {
+    store["isPairInstalled"] = async () => false;
+    await host.ensureRoute("es", "en");
+    assert.deepEqual(fetched, ["3.0"], "the version the registry lacks was downloaded");
+    await host.shutdown();
+    // 3.1 came from somewhere that had it (a mirror, before): it stays.
+    store["isPairInstalled"] = async (pair: { version: string }) => pair.version === "3.1";
+    await host.ensureRoute("es", "en");
+    assert.deepEqual(fetched, ["3.0", "3.1"], "an installed newest model was passed over");
+  } finally {
+    await host.shutdown();
+  }
+});

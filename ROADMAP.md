@@ -4,13 +4,6 @@ Open work only. Items come from the 2026-09-10 research pass (see RESEARCH.md) a
 
 ## P2
 
-- [ ] G-56 — A catalog model the bucket's registry does not list yet
-  Why: on Chrome and Edge a model can only come from Mozilla's bucket, and the bucket's registry (`db/models.json`) can trail the catalog. Azerbaijani to English 3.1 has been in the catalog since 2026-10-06 and was still missing from the registry on 2026-12-07, under any name or hash, so that one direction stops with "not available from Mozilla's model registry in this browser". It was the only one of 115 pair versions checked that day.
-  Evidence: found while fixing #1, by matching every catalog model hash against the registry. English to Azerbaijani 3.1 is listed, so this is lag and not policy.
-  Touches: src/engine/model-store.ts, src/shared/catalog.ts, src/popup
-  Acceptance: a pair whose newest model the registry lacks either installs the newest version the registry does hold, or says in the popup that Mozilla has not published it for this browser yet, with the mirror setting named as the way around.
-  Complexity: S
-
 - [ ] G-57 — Let the engine see held inline code as context
   Why: a held `code`, `kbd` or glossary term reaches the engine as a placeholder it never reads, the way Firefox does it, so the sentence is translated with a hole in it. Most pairs cope. Spanish to English turned "ejecuta `npm install` en la terminal" into "`npm install` runs on the terminal", where the old split-at-the-tag behaviour happened to read better.
   Evidence: browser smoke, 2026-12-07, after #2. Japanese gains far more from the hold than Spanish loses (22 of 27 code elements came back empty before it).

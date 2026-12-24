@@ -294,7 +294,7 @@ export class EngineHost {
       catalogError: this.store.catalogError
     };
     if (!catalog) return base;
-    const route = planRoute(catalog.records, sourceLanguage, targetLanguage, environment);
+    const route = await this.plan(catalog.records, sourceLanguage, targetLanguage, environment);
     if (!route) return base;
     const hops: NonNullable<RouteStatus["hops"]> = [];
     let downloadBytes = 0;
@@ -355,6 +355,27 @@ export class EngineHost {
     return this.store.deletePair(key);
   }
 
+  // The catalog's route, unless this browser has to download from Mozilla's registry and the
+  // registry doesn't list one of its models yet (it trailed the catalog by more than two months for
+  // Azerbaijani to English 3.1). Then the newest models it does list, if the catalog has any this
+  // browser may use, and otherwise the catalog's route, whose download says what's missing. A route
+  // already on disk is never swapped for an older one.
+  private async plan(
+    records: ModelRecord[],
+    sourceLanguage: string,
+    targetLanguage: string,
+    environment?: CatalogEnvironment
+  ): Promise<PairFiles[] | null> {
+    const route = planRoute(records, sourceLanguage, targetLanguage, environment);
+    if (!route) return null;
+    const installed = await Promise.all(route.map((pair) => this.store.isPairInstalled(pair)));
+    if (installed.every(Boolean)) return route;
+    const held = await this.store.registryModelHashes();
+    const listed = (model: ModelRecord) => held?.has(model.decompressedHash ?? "") ?? true;
+    if (!held || route.every((pair) => !pair.records.model || listed(pair.records.model))) return route;
+    return planRoute(records, sourceLanguage, targetLanguage, environment, listed) ?? route;
+  }
+
   // Resolve a language pair to a loaded worker route, downloading and loading on demand.
   async ensureRoute(
     sourceLanguage: string,
@@ -368,7 +389,7 @@ export class EngineHost {
     if (!catalog) {
       throw new Error(this.store.catalogError ?? "The model catalog could not be loaded");
     }
-    const route = planRoute(catalog.records, sourceLanguage, targetLanguage, environment);
+    const route = await this.plan(catalog.records, sourceLanguage, targetLanguage, environment);
     if (!route) {
       throw new Error(`No model is available for ${sourceLanguage} to ${targetLanguage}`);
     }

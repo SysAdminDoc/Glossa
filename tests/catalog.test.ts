@@ -67,6 +67,17 @@ test("selectPairFiles picks the newest stable record per file type", () => {
   assert.equal(files.records.vocab?.version, "3.1");
 });
 
+test("a route limited to the models a source holds takes the newest of those, every file from its version", () => {
+  const records = [...pair("es", "en", "3.0"), ...pair("es", "en", "3.1"), ...pair("en", "fr", "3.0")];
+  const newest = records.find((r) => r.fileType === "model" && r.version === "3.1")!;
+  const files = selectPairFiles(records, "es", "en", undefined, (model) => model !== newest);
+  assert.equal(files?.version, "3.0");
+  assert.deepEqual([files?.records.model?.version, files?.records.vocab?.version, files?.records.lex?.version], ["3.0", "3.0", "3.0"]);
+  // Nothing the source holds: no direct pair, and a route through English only if both hops are held.
+  assert.equal(selectPairFiles(records, "es", "en", undefined, () => false), null);
+  assert.equal(planRoute(records, "es", "fr", undefined, (model) => model.sourceLanguage !== "es"), null);
+});
+
 test("selectPairFiles falls back to a prerelease only when nothing stable exists", () => {
   const records = pair("az", "en", "3.0a1");
   const files = selectPairFiles(records, "az", "en");

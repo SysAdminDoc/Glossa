@@ -236,19 +236,33 @@ export function isRecordUsable(record: ModelRecord, environment: CatalogEnvironm
 // Pick the best file set for one direct pair. Per file type the newest stable record wins;
 // a prerelease is only used when no stable record exists. A pair needs a model plus either a
 // shared vocab or a src/trg vocab pair. The lexical shortlist is optional (Firefox treats it the
-// same way).
+// same way). `acceptModel` limits which model records may be picked, and then every file comes
+// from that model's version, since a vocabulary from another training run does not fit it.
 export function selectPairFiles(
   records: ModelRecord[],
   sourceLanguage: string,
   targetLanguage: string,
-  environment: CatalogEnvironment = DEFAULT_ENVIRONMENT
+  environment: CatalogEnvironment = DEFAULT_ENVIRONMENT,
+  acceptModel?: (model: ModelRecord) => boolean
 ): PairFiles | null {
-  const candidates = records.filter(
+  let candidates = records.filter(
     (record) =>
       isRecordUsable(record, environment) &&
       record.sourceLanguage === sourceLanguage &&
       record.targetLanguage === targetLanguage
   );
+  if (acceptModel) {
+    let chosen: ModelRecord | null = null;
+    for (const record of candidates) {
+      if (record.fileType !== "model" || !acceptModel(record)) continue;
+      if (!chosen || compareVersions(record.version, chosen.version) > 0) chosen = record;
+    }
+    if (!chosen) return null;
+    const version = chosen.version;
+    candidates = candidates.filter(
+      (record) => compareVersions(record.version, version) === 0 && (record.fileType !== "model" || record === chosen)
+    );
+  }
   if (candidates.length === 0) return null;
 
   const best: Partial<Record<ModelFileType, ModelRecord>> = {};
@@ -282,14 +296,15 @@ export function planRoute(
   records: ModelRecord[],
   sourceLanguage: string,
   targetLanguage: string,
-  environment: CatalogEnvironment = DEFAULT_ENVIRONMENT
+  environment: CatalogEnvironment = DEFAULT_ENVIRONMENT,
+  acceptModel?: (model: ModelRecord) => boolean
 ): PairFiles[] | null {
   if (sourceLanguage === targetLanguage) return [];
-  const direct = selectPairFiles(records, sourceLanguage, targetLanguage, environment);
+  const direct = selectPairFiles(records, sourceLanguage, targetLanguage, environment, acceptModel);
   if (direct) return [direct];
   if (sourceLanguage === PIVOT_LANGUAGE || targetLanguage === PIVOT_LANGUAGE) return null;
-  const toPivot = selectPairFiles(records, sourceLanguage, PIVOT_LANGUAGE, environment);
-  const fromPivot = selectPairFiles(records, PIVOT_LANGUAGE, targetLanguage, environment);
+  const toPivot = selectPairFiles(records, sourceLanguage, PIVOT_LANGUAGE, environment, acceptModel);
+  const fromPivot = selectPairFiles(records, PIVOT_LANGUAGE, targetLanguage, environment, acceptModel);
   if (!toPivot || !fromPivot) return null;
   return [toPivot, fromPivot];
 }

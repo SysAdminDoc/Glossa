@@ -1,4 +1,4 @@
-import { api } from "../shared/api.ts";
+import { api, chromeBuild } from "../shared/api.ts";
 import {
   attachmentUrl,
   ENGINE_MAJOR_VERSION,
@@ -694,7 +694,8 @@ export class ModelStore {
     const match = registryMatchFor(registry, pair);
     if (!match) {
       throw new Error(
-        `${pair.sourceLanguage} to ${pair.targetLanguage} (${pair.version}) is not available from Mozilla's model registry in this browser`
+        `Mozilla hasn't published the ${pair.sourceLanguage} to ${pair.targetLanguage} model (${pair.version}) for this browser yet. ` +
+          "A model mirror of your own, under Language models in the settings, gets around it."
       );
     }
     const key = GCS_FILE_KEYS[fileType];
@@ -706,6 +707,29 @@ export class ModelStore {
     const paths = [own, ...elsewhere.filter((path): path is string => typeof path === "string" && path.length > 0)];
     const base = registry.baseUrl.replace(/\/$/, "");
     return [...new Set(paths)].map((path) => `${base}/${path}`);
+  }
+
+  // The model hashes Mozilla's registry holds, when downloads have to come from it: on Chrome and
+  // Edge, whose user agent the CDN refuses, or anywhere the CDN has refused lately. The registry can
+  // trail the catalog by weeks. Null when the CDN or a mirror serves, or the registry can't be read,
+  // in which case the download itself says what went wrong.
+  async registryModelHashes(): Promise<Set<string> | null> {
+    if (this.mirror) return null;
+    if (!chromeBuild && !(await this.cdnRefused())) return null;
+    try {
+      const registry = await this.getGcsRegistry();
+      const hashes = new Set<string>();
+      for (const entries of Object.values(registry.models)) {
+        if (!Array.isArray(entries)) continue;
+        for (const entry of entries) {
+          const hash = entry?.files?.["model"]?.uncompressedHash;
+          if (typeof hash === "string") hashes.add(hash);
+        }
+      }
+      return hashes;
+    } catch {
+      return null;
+    }
   }
 
   // Mozilla's score for the model this pair would download (COMET22 on FLORES+), from its registry,

@@ -15,3 +15,7 @@ declare const __GLOSSA_HAS_OFFSCREEN__: boolean;
 
 export const hasOffscreenApi: boolean =
   __GLOSSA_HAS_OFFSCREEN__ && typeof chrome !== "undefined" && Boolean(chrome.offscreen);
+
+// The Chrome and Edge build, whatever this document can reach. The offscreen document that hosts the
+// engine has no chrome.offscreen, so `hasOffscreenApi` is false there.
+export const chromeBuild: boolean = __GLOSSA_HAS_OFFSCREEN__;

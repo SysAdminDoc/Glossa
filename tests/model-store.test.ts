@@ -420,7 +420,7 @@ test("a model the registry does not hold under any name is refused by the pair's
   const store = freshStore();
   registryModels = { "zh-en": [registryEntry("zh-en", "1".repeat(64), 0.8613)] };
   const chinese = pairOf("zh-Hans", "en");
-  await assert.rejects(store.ensurePair(chinese as never, () => undefined), /zh-Hans to en \(3\.0\) is not available from Mozilla's model registry/);
+  await assert.rejects(store.ensurePair(chinese as never, () => undefined), /Mozilla hasn't published the zh-Hans to en model \(3\.0\) for this browser yet\. A model mirror of your own, under Language models in the settings, gets around it\./);
   assert.equal(await store.modelScore(chinese as never), null);
   assert.equal(await store.isPairInstalled(chinese as never), false);
 });
