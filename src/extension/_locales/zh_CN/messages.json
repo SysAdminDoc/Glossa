@@ -29,6 +29,12 @@
   "popupTranslate": {
     "message": "翻译页面"
   },
+  "popupTranslateAnyway": {
+    "message": "仍然翻译"
+  },
+  "popupPageOptedOut": {
+    "message": "此页面要求不要翻译，因此 Glossa 没有改动它。点击“仍然翻译”可仅此一次翻译。"
+  },
   "popupShowOriginal": {
     "message": "显示原文"
   },

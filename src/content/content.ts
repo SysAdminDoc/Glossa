@@ -25,7 +25,9 @@ import {
   READABLE_ATTRIBUTES,
   attributeMarker,
   attributeSegment,
-  type Segment
+  rootOptedOut,
+  type Segment,
+  type SegmentOptions
 } from "./segmenter.ts";
 
 // Injected on demand (activeTab + scripting) rather than declared for every site, so the extension
@@ -70,6 +72,9 @@ interface Controller {
   // From the user's settings, carried on the translate command: the engine never sees the content of
   // an editable field unless this is off.
   skipFormFields: boolean;
+  // The reader chose "Translate anyway" for this run on a page that opts out as a whole. A restore
+  // or the next plain Translate drops it again.
+  overridePageOptOut: boolean;
   // Per-language answer to "is there a model for this on disk", so a page with three quoted
   // languages asks once each.
   routes: Map<string, boolean>;
@@ -96,7 +101,8 @@ function boot(): void {
       blocksDone: 0,
       lastError: null,
       notice: null,
-      unrestored: 0
+      unrestored: 0,
+      optedOut: false
     },
     renderer: new Renderer(),
     options: null,
@@ -113,6 +119,7 @@ function boot(): void {
     source: null,
     target: null,
     skipFormFields: true,
+    overridePageOptOut: false,
     routes: new Map(),
     settings: null,
     selectionTimer: null
@@ -244,9 +251,11 @@ async function translatePage(
   controller.source = source;
   controller.target = command.targetLanguage;
   controller.skipFormFields = command.skipFormFields;
+  controller.overridePageOptOut = command.overridePageOptOut === true;
   controller.state.lastError = null;
   controller.state.notice = null;
   controller.state.unrestored = 0;
+  controller.state.optedOut = false;
   controller.options = {
     displayMode: command.displayMode,
     showOriginalOnHover: command.showOriginalOnHover,
@@ -267,6 +276,14 @@ async function translatePage(
     const title = document.querySelector("head > title");
     if (title) segments.unshift(...collectFromNodes([title], segmentOptions(controller)));
     controller.state.blocksTotal = segments.length;
+    // A page that opts out as a whole gives nothing to translate. That is its call, but the reader
+    // hears about it (and gets "Translate anyway") instead of a "Show original" for a page that
+    // never changed.
+    if (segments.length === 0 && !controller.overridePageOptOut && rootOptedOut(document)) {
+      controller.state.optedOut = true;
+      controller.state.translated = false;
+      return;
+    }
     await translateByLanguage(controller, segments, source, command.targetLanguage, generation);
     if (generation !== controller.generation) return;
     controller.state.translated = controller.state.lastError === null || controller.state.blocksDone > 0;
@@ -452,6 +469,8 @@ function restore(controller: Controller): void {
   controller.source = null;
   controller.target = null;
   controller.state.unrestored = controller.renderer.restoreAll().kept;
+  controller.overridePageOptOut = false;
+  controller.state.optedOut = false;
   controller.state.translated = false;
   controller.state.translating = false;
   controller.state.blocksDone = 0;
@@ -695,8 +714,13 @@ function isSegment(value: Segment | Node): value is Segment {
   return typeof (value as Segment).kind === "string" && (value as { nodeType?: number }).nodeType === undefined;
 }
 
-function segmentOptions(controller: Controller): { skipFormFields: boolean; deferred: Set<Element>; glossary: Glossary | null } {
-  return { skipFormFields: controller.skipFormFields, deferred: controller.deferred, glossary: glossaryOf(controller) };
+function segmentOptions(controller: Controller): SegmentOptions & { deferred: Set<Element> } {
+  return {
+    skipFormFields: controller.skipFormFields,
+    deferred: controller.deferred,
+    glossary: glossaryOf(controller),
+    overridePageOptOut: controller.overridePageOptOut
+  };
 }
 
 // The settings are read when the script boots, and a command can arrive before they have.

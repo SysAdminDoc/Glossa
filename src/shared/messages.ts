@@ -35,7 +35,17 @@ export type TranslateResponse =
   | { ok: false; error: string };
 
 export type PageCommand =
-  | { type: "glossa:page-command"; command: "translate"; targetLanguage: string; displayMode: DisplayMode; showOriginalOnHover: boolean; skipFormFields: boolean; sourceLanguage?: string }
+  | {
+      type: "glossa:page-command";
+      command: "translate";
+      targetLanguage: string;
+      displayMode: DisplayMode;
+      showOriginalOnHover: boolean;
+      skipFormFields: boolean;
+      sourceLanguage?: string;
+      // "Translate anyway" on a page that opts out as a whole. Good for this one run only.
+      overridePageOptOut?: boolean;
+    }
   | { type: "glossa:page-command"; command: "restore" }
   | { type: "glossa:page-command"; command: "status" }
   | { type: "glossa:page-command"; command: "translate-selection"; targetLanguage: string }
@@ -59,6 +69,8 @@ export interface PageState {
   notice: string | null;
   // Blocks "show original" left as they were, because the page had edited the translation itself.
   unrestored: number;
+  // The last Translate found nothing because the page opts out of translation as a whole.
+  optedOut: boolean;
 }
 
 // ---- popup / options <-> background ----
@@ -80,6 +92,7 @@ export interface TranslatePageRequest {
   tabId: number;
   targetLanguage?: string;
   sourceLanguage?: string;
+  overridePageOptOut?: boolean;
 }
 export interface RestorePageRequest {
   type: "glossa:restore-page";

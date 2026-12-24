@@ -29,6 +29,12 @@
   "popupTranslate": {
     "message": "ページを翻訳"
   },
+  "popupTranslateAnyway": {
+    "message": "それでも翻訳"
+  },
+  "popupPageOptedOut": {
+    "message": "このページは翻訳しないよう指定しているため、Glossa はそのままにしました。「それでも翻訳」を押すと今回だけ翻訳します。"
+  },
   "popupShowOriginal": {
     "message": "原文を表示"
   },

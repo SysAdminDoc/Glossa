@@ -29,6 +29,12 @@
   "popupTranslate": {
     "message": "Traducir página"
   },
+  "popupTranslateAnyway": {
+    "message": "Traducir de todos modos"
+  },
+  "popupPageOptedOut": {
+    "message": "Esta página pide que no se traduzca, así que Glossa la ha dejado como está. Pulsa «Traducir de todos modos» para traducirla solo esta vez."
+  },
   "popupShowOriginal": {
     "message": "Ver original"
   },

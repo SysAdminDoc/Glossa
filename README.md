@@ -47,6 +47,7 @@ Glossa has no cloud engine in its code at all, so there's nothing to opt out of.
 - Translates a whole page, keeping the original in place and showing the translation under each block. A replace mode is one click away, with the original as a hover tooltip.
 - Detects the page language locally. You can override it.
 - Keeps inline links and formatting inside sentences, and leaves code, brand names marked `translate="no"` and form fields alone. Web addresses, email addresses, reference numbers and footnote markers like Wikipedia's `[1]` come back exactly as they went in.
+- Respects a page that asks not to be translated at all, and tells you so. A "Translate anyway" button does it for that one visit, still leaving alone the parts the page marked inside.
 - Follows content that arrives later, so infinite scroll and single-page apps get translated too. It notices revealed panels, text the page rewrites in place, shadow roots (closed ones too), and frames from the same site.
 - Handles a page written in more than one language. A quoted paragraph that declares its own `lang` is translated with that language's model, or left alone if you do not have it.
 - Restores the original page without a reload.

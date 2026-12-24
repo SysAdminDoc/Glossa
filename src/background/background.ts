@@ -154,7 +154,12 @@ function mergeStates(states: PageState[]): PageState | undefined {
   };
 }
 
-async function translatePage(tabId: number, targetOverride?: string, sourceOverride?: string): Promise<PageState | undefined> {
+async function translatePage(
+  tabId: number,
+  targetOverride?: string,
+  sourceOverride?: string,
+  overridePageOptOut = false
+): Promise<PageState | undefined> {
   const settings = await loadSettings();
   let url: string | null = null;
   try {
@@ -176,7 +181,8 @@ async function translatePage(tabId: number, targetOverride?: string, sourceOverr
     displayMode: settings.displayMode,
     showOriginalOnHover: settings.showOriginalOnHover,
     skipFormFields: settings.skipFormFields,
-    ...(sourceOverride ? { sourceLanguage: sourceOverride } : {})
+    ...(sourceOverride ? { sourceLanguage: sourceOverride } : {}),
+    ...(overridePageOptOut ? { overridePageOptOut: true } : {})
   };
   return sendToFrames(tabId, command, frames);
 }
@@ -287,7 +293,7 @@ async function handleUiRequest(request: UiRequest): Promise<unknown> {
     case "glossa:page-status":
       return pageStatus(request.tabId);
     case "glossa:translate-page":
-      return translatePage(request.tabId, request.targetLanguage, request.sourceLanguage);
+      return translatePage(request.tabId, request.targetLanguage, request.sourceLanguage, request.overridePageOptOut === true);
     case "glossa:restore-page": {
       const frames = await ensureContentScript(request.tabId);
       return sendToFrames(request.tabId, { type: "glossa:page-command", command: "restore" }, frames);

@@ -39,6 +39,14 @@
     "message": "Translate page",
     "description": "Main button"
   },
+  "popupTranslateAnyway": {
+    "message": "Translate anyway",
+    "description": "Popup button on a page that opts out of translation as a whole; translates it this one time"
+  },
+  "popupPageOptedOut": {
+    "message": "This page asks not to be translated, so Glossa left it alone. Click Translate anyway to translate it just this once.",
+    "description": "Popup notice when the page marks itself as not to be translated (translate=no or notranslate on html or body)"
+  },
   "popupShowOriginal": {
     "message": "Show original",
     "description": "Main button once the page is translated"

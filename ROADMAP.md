@@ -60,16 +60,6 @@ Added 2026-12-24 from the research pass in RESEARCH.md. Ids continue from G-59.
 
 ### P2
 
-- [ ] P2 — G-72 — Say so when a page opts out of translation as a whole, and offer to translate it anyway
-  Why: with `translate="no"` or the `notranslate` class on `<html>` or `<body>`, `collectSegments` returns nothing, and `translatePage` in src/content/content.ts then sets `controller.state.translated = controller.state.lastError === null || controller.state.blocksDone > 0`, which is true with 0 blocks. The popup offers "Show original" for a page that never changed and says nothing about why. Linguist users hit the same wall. Honouring the page's opt-out stays the default; the reader just gets told, and gets a one-time way past it.
-  Evidence: Linguist #591 ("Translation of a website with a .notranslate class on the HTML element", open since 2025-10-22, maintainer: "this case show how user may be confused"); code read of `translatePage` and `isProtected` in src/content/segmenter.ts at HEAD `6eef4b7`.
-  Touches: src/content/content.ts (when the root is protected and nothing was collected, set a `pageOptedOut` notice instead of marking the page translated), src/content/segmenter.ts (an option that ignores a protection set on `html` or `body` only, while every `translate="no"` inside stays held), src/popup/popup.ts (the notice and a "Translate anyway" button for this one run), the six `_locales` message files, tests/content-lifecycle.test.ts.
-  Acceptance:
-  - On a fixture with `<html translate="no">`, Translate leaves the page unchanged, and the popup shows the opt-out notice and no "Show original".
-  - "Translate anyway" translates the body, and a `translate="no"` span inside it is still held.
-  - The choice isn't stored: a reload and a second Translate show the notice again.
-  Complexity: M
-
 - [ ] P2 — G-65 — Detect each long block's language when the page declares none
   Why: `translateByLanguage` in src/content/content.ts groups units only by a declared `lang`, so every undeclared block goes through the page's model. Examples: English quotes on a Spanish forum, a German review on an English page, English ads around a foreign article. Those blocks come back as nonsense, the same failure that grouping by `lang` already fixed for blocks that declare one.
   Evidence: Bugzilla 1952764, "Consider translating pages with multiple source languages" (NEW). Hacker News item 48985260 (2026-07-20) names Chrome's detection on mixed-language pages as part of why one reader stays on Chrome. Code read: `translateByLanguage`, and `background.ts` `detectLanguage`, which already runs CLD2 through `i18n.detectLanguage` for the page sample.

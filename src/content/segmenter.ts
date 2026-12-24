@@ -149,6 +149,8 @@ export interface SegmentOptions {
   // a closed `<details>`). They are collected here so the observer can re-check exactly those
   // elements when a class or style changes instead of walking the page again.
   deferred?: Set<Element>;
+  // The reader clicked "Translate anyway" on a page that opts out as a whole (isProtected).
+  overridePageOptOut?: boolean;
 }
 
 export function collectSegments(root: Node, options: SegmentOptions): Segment[] {
@@ -189,7 +191,7 @@ function visit(children: Node[], out: Segment[], options: SegmentOptions): void 
     if (shouldSkip(element, options)) {
       if ((element as HTMLElement).hidden) options.deferred?.add(element);
       // A protected region can hand parts of itself back, and those are the page's to translate.
-      else if (isProtected(element)) visit(takenBack(element), out, options);
+      else if (isProtected(element, options)) visit(takenBack(element), out, options);
       continue;
     }
 
@@ -243,7 +245,7 @@ function collectReadableAttributes(root: Node, out: Segment[], options: SegmentO
     // The `title` a replace-mode unit carries is the original this extension parked there, and
     // translating that is how the show-original-on-hover feature quietly disappears.
     if (element.closest(SKIP_ATTRIBUTE_SCOPE)) continue;
-    if (isProtected(element)) continue;
+    if (isProtected(element, options)) continue;
     if (options.skipFormFields && (element as HTMLElement).isContentEditable) continue;
     collectAttributes(element, out);
     if (element.tagName !== "OPTION" && element.tagName !== "TITLE") continue;
@@ -260,7 +262,7 @@ function collectReadableAttributes(root: Node, out: Segment[], options: SegmentO
   // host can have one, which a look at the tag settles before anything is asked.
   for (const element of [...self, ...scope.querySelectorAll("*")]) {
     const shadow = shadowRootOf(element);
-    if (!shadow || element.closest(SKIP_ATTRIBUTE_SCOPE) || isProtected(element)) continue;
+    if (!shadow || element.closest(SKIP_ATTRIBUTE_SCOPE) || isProtected(element, options)) continue;
     if (options.skipFormFields && (element as HTMLElement).isContentEditable) continue;
     collectReadableAttributes(shadow, out, options);
   }
@@ -301,7 +303,7 @@ export const READABLE_ATTRIBUTES: readonly string[] = [
 export function attributeSegment(element: Element, attribute: string, options: SegmentOptions): Segment | null {
   if (!TRANSLATABLE_ATTRIBUTES.some((entry) => entry.attribute === attribute && entry.applies(element))) return null;
   if (element.closest(`${TRANSLATION_TAG.toLowerCase()}, .${TRANSLATION_CLASS}`)) return null;
-  if (isProtected(element)) return null;
+  if (isProtected(element, options)) return null;
   if (options.skipFormFields && (element as HTMLElement).isContentEditable) return null;
   if (element.hasAttribute(attributeMarker(attribute))) return null;
   const text = element.getAttribute(attribute)?.trim() ?? "";
@@ -335,16 +337,29 @@ export function attributeMarker(attribute: string): string {
 // (TWP #651).
 const TRANSLATE_MARKERS = "[translate], .notranslate";
 
-function isProtected(element: Element): boolean {
+// With `overridePageOptOut`, the reader chose to translate a page that opts out as a whole: a marker
+// on `<html>` or `<body>` no longer counts, and every one inside still does.
+function isProtected(element: Element, options?: Pick<SegmentOptions, "overridePageOptOut">): boolean {
+  const override = options?.overridePageOptOut === true;
+  const doc = element.ownerDocument;
   for (let marker = element.closest(TRANSLATE_MARKERS); marker; marker = marker.parentElement?.closest(TRANSLATE_MARKERS) ?? null) {
+    if (override && (marker === doc.documentElement || marker === doc.body)) continue;
     const value = marker.getAttribute("translate")?.trim().toLowerCase();
     if (value === "yes" || value === "") return false;
     if (value === "no" || marker.classList.contains("notranslate")) return true;
   }
+  // The property below inherits whatever the root said, which the reader just overruled.
+  if (override) return false;
   // No marker in the tree. A browser's `translate` property can still say no (a script set it, or
   // the state comes from somewhere a selector cannot see), and it is the browser's own answer.
   const html = element as HTMLElement;
   return "translate" in html && html.translate === false;
+}
+
+// Whether the page opts out of translation as a whole, with translate="no" or the notranslate class
+// on `<html>` or `<body>`. A Translate click then finds nothing, and the reader should hear why.
+export function rootOptedOut(doc: Document): boolean {
+  return doc.body !== null && isProtected(doc.body);
 }
 
 // The parts of a protected region its page handed back with translate="yes", outermost only.
@@ -792,7 +807,7 @@ export function shouldSkip(element: Element, options: SegmentOptions): boolean {
   if (element.hasAttribute(UNIT_ATTRIBUTE)) return true;
   if (element.classList.contains(TRANSLATION_CLASS)) return true;
   if (element.matches(NON_TEXT_SELECTOR)) return true;
-  if (isProtected(element)) return true;
+  if (isProtected(element, options)) return true;
   const html = element as HTMLElement;
   if (html.hidden) return true;
   if (options.skipFormFields && html.isContentEditable) return true;

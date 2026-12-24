@@ -29,6 +29,12 @@
   "popupTranslate": {
     "message": "Seite übersetzen"
   },
+  "popupTranslateAnyway": {
+    "message": "Trotzdem übersetzen"
+  },
+  "popupPageOptedOut": {
+    "message": "Diese Seite möchte nicht übersetzt werden, deshalb hat Glossa sie gelassen, wie sie ist. Mit „Trotzdem übersetzen“ wird sie nur dieses eine Mal übersetzt."
+  },
   "popupShowOriginal": {
     "message": "Original anzeigen"
   },

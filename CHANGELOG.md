@@ -4,6 +4,9 @@ All notable changes to Glossa are recorded here. Dates are ISO (YYYY-MM-DD).
 
 ## Unreleased
 
+### Added
+- When a page asks not to be translated at all (`translate="no"` or `notranslate` on the whole page), the popup now says so and offers "Translate anyway" for that one visit. Parts the page marked inside still stay as they are. Before, Translate did nothing and the popup offered "Show original" for a page that never changed.
+
 ### Security
 - A translation can only bring back the markup that went out with it. The page's own tags come back with exactly the attributes they had. Anything the engine makes up, like a new tag or a changed link, is dropped and only its text is kept. Both engines' answers go through this, which matters most for Chrome's built-in translator, since its model can write markup of its own.
 
@@ -22,7 +25,7 @@ All notable changes to Glossa are recorded here. Dates are ISO (YYYY-MM-DD).
 - On Chrome and Edge, models come from Mozilla's model bucket, whose list can trail the catalog by weeks. A language whose newest model isn't listed there yet now downloads the newest version that is. When there's none, the popup says Mozilla hasn't published that model for this browser yet and points to a model mirror as the way around it. Azerbaijani to English is the one language this affects today.
 - Sentences with inline code or a glossary term you keep as written read better. The engine used to translate them as if the term weren't there, so "The `config.yaml` file stores the server settings" came out in German as "Die config.yaml Datei speichert…". It now reads the term in place and writes "Die Datei config.yaml speichert…". If it rewrites or moves the term, that one sentence is translated the old way, so code never comes back doubled or missing.
 - With Chrome's built-in translator, a language pack Chrome never delivers no longer leaves the page waiting forever. After three minutes without progress, or as soon as Chrome refuses the download, the popup says so and its button tries again.
-- The popup keeps telling you how the translation went. Right after a click, the error or the count of translated blocks used to be replaced at once by the language pair's "ready" line, so a failed page looked like nothing had happened.
+- The popup keeps telling you how the translation went. Right after a click, and whenever you opened it again on a translated page, the error or the count of translated blocks was replaced at once by the language pair's "ready" line, so a failed page looked like nothing had happened.
 - When the translation engine crashes on a piece of text, Glossa now throws that copy of the engine away and tries the text once more on a fresh one. Before, the broken engine kept getting the rest of the page until it went idle.
 
 ## [0.4.0] - 2026-12-07

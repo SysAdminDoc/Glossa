@@ -142,3 +142,34 @@ test("a block the engine refuses is not counted, and its reason is a notice rath
   assert.equal(state.notice, "One block was too long.");
   assert.equal(state.lastError, null, "a refused block turned a translated page into an error");
 });
+
+test("a page that opts out as a whole is left alone and says so, and Translate anyway works once", async () => {
+  answer = (fragments) => ({ ok: true, fragments: fragments.map((fragment) => `EN ${fragment}`), inferenceMs: 1 });
+  await command({ command: "restore" });
+  window.document.documentElement.setAttribute("translate", "no");
+  window.document.body.innerHTML = `<p>Hola <span translate="no">Marca</span> y amigos de toda la ciudad.</p><p>Otro párrafo que traducir hoy mismo.</p>`;
+  const translate = { command: "translate", targetLanguage: "en", displayMode: "bilingual", showOriginalOnHover: false, skipFormFields: true };
+  type State = { translated: boolean; optedOut: boolean; blocksDone: number };
+  const before = count("glossa:translate");
+  const respected = (await command(translate)) as unknown as State;
+  assert.equal(respected.optedOut, true, "the opt-out was not reported");
+  assert.equal(respected.translated, false, "a page that never changed claims to be translated");
+  assert.equal(count("glossa:translate"), before, "the engine was asked anyway");
+
+  const anyway = (await command({ ...translate, overridePageOptOut: true })) as unknown as State;
+  assert.equal(anyway.translated, true);
+  assert.equal(anyway.optedOut, false);
+  assert.equal(anyway.blocksDone, 2);
+  const fragments = sent.filter((message) => message.type === "glossa:translate").flatMap((message) => message["fragments"] as string[]);
+  assert.ok(
+    fragments.some((fragment) => /<var data-glossa-hold="0"[^>]*>Marca<\/var>/.test(fragment)),
+    `the span marked translate="no" inside the page was not held: ${JSON.stringify(fragments)}`
+  );
+
+  // The choice is not kept: after show original, a plain Translate respects the page again.
+  await command({ command: "restore" });
+  const again = (await command(translate)) as unknown as State;
+  assert.equal(again.optedOut, true);
+  assert.equal(again.translated, false);
+  window.document.documentElement.removeAttribute("translate");
+});

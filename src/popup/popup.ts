@@ -74,6 +74,17 @@ function showTranslated(state: PageState): void {
   else setStatus(done, "ok");
 }
 
+// What the page itself reports beats the pair's own status line (refreshRoute): an error, a finished
+// translation, or a page that opts out. Returns whether there was anything to say.
+function showPageOutcome(): boolean {
+  if (blocked || !page?.injected) return false;
+  if (page.lastError) setStatus(page.lastError, "error");
+  else if (page.translated) showTranslated(page);
+  else if (page.optedOut) setStatus(t("popupPageOptedOut"), "warn");
+  else return false;
+  return true;
+}
+
 function fillLanguages(select: HTMLSelectElement, codes: string[], selected: string | null, includeUnknown: boolean): void {
   select.replaceChildren();
   if (includeUnknown) {
@@ -182,6 +193,13 @@ function render(): void {
     actionButton.disabled = true;
     return;
   }
+  // The page opts out as a whole and the last Translate respected that. One more click overrides it
+  // for this run only (the click handler passes that on).
+  if (page?.optedOut) {
+    actionButton.textContent = t("popupTranslateAnyway");
+    actionButton.disabled = busy;
+    return;
+  }
   if (route && !route.installed) {
     actionButton.textContent = chromeEngine
       ? t("popupChromeDownloadAndTranslate")
@@ -284,13 +302,8 @@ async function loadPage(): Promise<void> {
     if (remembered && preferred === remembered && remembered !== page.detectedLanguage) {
       setStatus(t("popupRemembered", languageName(remembered)));
     }
-    if (blocked) {
-      // Already shown above; a stale page error must not replace it.
-    } else if (page.lastError) {
-      setStatus(page.lastError, "error");
-    } else if (page.translated) {
-      showTranslated(page);
-    }
+    // A block is already shown above, and a stale page error must not replace it.
+    showPageOutcome();
   } else {
     page = null;
     route = null;
@@ -414,7 +427,8 @@ async function onAction(): Promise<void> {
       type: "glossa:translate-page",
       tabId,
       targetLanguage: target,
-      ...(source ? { sourceLanguage: source } : {})
+      ...(source ? { sourceLanguage: source } : {}),
+      ...(page?.optedOut ? { overridePageOptOut: true } : {})
     });
     if (result) page = result;
     // The route first: it words the pair's own status, which would otherwise replace the outcome.
@@ -422,11 +436,7 @@ async function onAction(): Promise<void> {
     // wait, so the bar comes down after it too.
     await refreshRoute();
     hideProgress();
-    if (page?.lastError) {
-      setStatus(page.lastError, "error");
-    } else if (page?.translated) {
-      showTranslated(page);
-    }
+    showPageOutcome();
   } catch (error) {
     hideProgress();
     setStatus(error instanceof Error ? error.message : String(error), "error");
@@ -472,8 +482,7 @@ api.runtime.onMessage.addListener((message: unknown, sender) => {
     // at least in the top frame. Say so now, and read the whole tab back for the full count and for
     // a frame still working. The click handler reports its own.
     hideProgress();
-    if (page.lastError) setStatus(page.lastError, "error");
-    else if (page.translated) showTranslated(page);
+    showPageOutcome();
     rereadSoon();
   }
   render();
@@ -558,6 +567,7 @@ async function init(): Promise<void> {
     await checkModelHosts();
     await loadPage();
     await refreshRoute();
+    showPageOutcome();
     await resumeProgress();
   } catch (error) {
     setStatus(error instanceof Error ? error.message : String(error), "error");
