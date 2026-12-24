@@ -163,7 +163,11 @@ export class Renderer {
     }
     if (segment.kind === "attribute") return this.applyAttribute(segment, translatedHtml);
     if (segment.kind === "label") return this.applyLabel(segment, translatedHtml);
-    const nodes = parseFragment(translatedHtml, segment.kind === "element" ? segment.holds : []);
+    const nodes = parseFragment(
+      translatedHtml,
+      segment.kind === "element" ? segment.holds : [],
+      segment.kind === "element" ? segment.element : null
+    );
     if (segment.kind === "text") {
       return this.applyText(segment, nodes, options);
     }
@@ -696,8 +700,45 @@ function wantsBilingual(element: Element, text: string): boolean {
   return text.trim().length >= 60;
 }
 
-function parseFragment(html: string, holds: Hold[]): Node[] {
+// The attributes a hold placeholder may carry back: Glossa's own, nothing the engine adds.
+const PLACEHOLDER_ATTRIBUTES = new Set([HOLD_ATTRIBUTE, PAD_ATTRIBUTE, KEEP_ATTRIBUTE]);
+
+// The engine's answer may hold only what the unit sent it. A translation model is not a security
+// boundary (the Translator API draft says so in section 6.1, "Untrusted model output"), and the
+// Chrome engine's model may write markup the input never had. So an element stays only as a hold
+// placeholder, or as an element of the unit that went out under the same number with the same tag,
+// and then only with attributes it carried with exactly those values. Anything else becomes its text.
+function allowOnlySourceMarkup(root: Element, unit: Element | null): void {
+  const sources = new Map<string, Element>();
+  if (unit) {
+    for (const element of unit.querySelectorAll(`[${ID_ATTRIBUTE}]`)) sources.set(element.getAttribute(ID_ATTRIBUTE) ?? "", element);
+  }
+  // Last first, so an element is settled before the one holding it, and unwrapping a parent only
+  // moves children that are already clean.
+  for (const element of Array.from(root.querySelectorAll("*")).reverse()) {
+    if (element.tagName === "VAR" && element.hasAttribute(HOLD_ATTRIBUTE)) {
+      for (const attribute of Array.from(element.attributes)) {
+        if (!PLACEHOLDER_ATTRIBUTES.has(attribute.name)) element.removeAttribute(attribute.name);
+      }
+      continue;
+    }
+    const id = element.getAttribute(ID_ATTRIBUTE);
+    const source = id === null ? undefined : sources.get(id);
+    if (!source || source.tagName !== element.tagName) {
+      element.replaceWith(...Array.from(element.childNodes));
+      continue;
+    }
+    // The engine copies tags as they went out, so a value that differs is the model's own.
+    for (const attribute of Array.from(element.attributes)) {
+      if (attribute.name === ID_ATTRIBUTE) continue;
+      if (source.getAttribute(attribute.name) !== attribute.value) element.removeAttribute(attribute.name);
+    }
+  }
+}
+
+function parseFragment(html: string, holds: Hold[], unit: Element | null): Node[] {
   const doc = parser.parseFromString(`<body>${html}</body>`, "text/html");
+  allowOnlySourceMarkup(doc.body, unit);
   // Spacing first, while the placeholders are still elements. The engine drops the whitespace
   // around anything it copies verbatim, and once a placeholder has become a bare text node (a URL,
   // a reference number) there is nothing left to recognise it by.

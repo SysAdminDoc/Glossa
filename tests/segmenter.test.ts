@@ -488,7 +488,7 @@ test("renderer bilingual mode appends a block and restore removes it", () => {
   const [segment] = collectSegments(body, options);
   assert.ok(segment && segment.kind === "element");
   const renderer = new Renderer();
-  renderer.apply(segment, 'Hello <a href="#x">world</a>, welcome', { displayMode: "bilingual", showOriginalOnHover: true, targetLanguage: "en" });
+  renderer.apply(segment, 'Hello <a href="#x" data-glossa-id="0">world</a>, welcome', { displayMode: "bilingual", showOriginalOnHover: true, targetLanguage: "en" });
   const p = window.document.getElementById("p")!;
   assert.equal(p.getAttribute("data-glossa-unit"), "bilingual");
   assert.equal(p.querySelector("glossa-translation")?.textContent, "Hello world, welcome");
@@ -520,7 +520,10 @@ test("renderer restores the space Bergamot drops around copied inline code", () 
   const [segment] = collectSegments(body, options);
   assert.ok(segment && segment.kind === "element");
   const renderer = new Renderer();
-  renderer.apply(segment, "To install the program run<code>npm install</code>at the terminal.", {
+  // The engine hands the placeholder back as it went out, minus the spaces around it.
+  const held = (segment as { html: string }).html.match(/<var [^>]*>npm install<\/var>/)?.[0];
+  assert.ok(held);
+  renderer.apply(segment, `To install the program run${held}at the terminal.`, {
     displayMode: "bilingual",
     showOriginalOnHover: false,
     targetLanguage: "en"
@@ -574,7 +577,7 @@ test("renderer strips scripts and event handlers from a translated fragment", ()
   const renderer = new Renderer();
   renderer.apply(
     segment,
-    'Text with <a href="javascript:alert(1)" onclick="alert(1)">link</a><script>alert(2)</script> long enough.',
+    'Text with <a href="javascript:alert(1)" onclick="alert(1)" data-glossa-id="0">link</a><script>alert(2)</script> long enough.',
     { displayMode: "bilingual", showOriginalOnHover: false, targetLanguage: "en" }
   );
   const block = window.document.querySelector("#p glossa-translation")!;
@@ -582,6 +585,28 @@ test("renderer strips scripts and event handlers from a translated fragment", ()
   const a = block.querySelector("a")!;
   assert.equal(a.getAttribute("onclick"), null);
   assert.equal(a.getAttribute("href"), null);
+});
+
+test("only the unit's own elements and attributes come back from the engine, and the rest is kept as text", () => {
+  for (const displayMode of ["replace", "bilingual"] as const) {
+    const body = load(`<p id="p">Lee el <a href="#guia" class="enlace">manual completo</a> antes de empezar la instalación.</p>`);
+    const [segment] = collectSegments(body, options);
+    assert.ok(segment && segment.kind === "element");
+    const renderer = new Renderer();
+    renderer.apply(
+      segment,
+      'Read the <a href="#guia" class="enlace" data-glossa-id="0" style="background:url(https://evil.example/x)" title="injected">full manual</a>' +
+        '<img src="https://evil.example/p.png" data-glossa-id="0"> before <b>starting</b> the <a href="https://evil.example/" data-glossa-id="7">installation</a>.',
+      { displayMode, showOriginalOnHover: false, targetLanguage: "en" }
+    );
+    const p = window.document.getElementById("p")!;
+    const out = displayMode === "replace" ? p : p.querySelector("glossa-translation")!;
+    assert.equal(out.textContent, "Read the full manual before starting the installation.");
+    assert.deepEqual(Array.from(out.querySelectorAll("*")).map((element) => element.tagName), ["A"], `${displayMode}: an invented element reached the page`);
+    assert.deepEqual(out.querySelector("a")!.getAttributeNames().sort(), ["class", "href"], `${displayMode}: an attribute the page never had came through`);
+    assert.ok(!out.innerHTML.includes("evil.example"), `${displayMode}: a URL the engine wrote reached the page`);
+    renderer.restoreAll();
+  }
 });
 
 test("replace mode keeps the page's own link, listeners and all", () => {

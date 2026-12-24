@@ -110,18 +110,6 @@ Added 2026-12-24 from the research pass in RESEARCH.md. Ids continue from G-59.
 
 ### P1
 
-- [ ] P1 — G-61 — Accept only the unit's own markup back from the engine
-  Why: `parseFragment` in src/content/renderer.ts cleans the engine's HTML with a denylist, then imports the rest into the page. The Translator API draft says model output can contain markup the input did not have, and that the model is not a security boundary. The optional Chrome engine sends page HTML to that model, so whatever it invents lands in the page. An allowlist makes the renderer safe whatever either engine returns.
-  Evidence: Translator API draft (Community Group report, 2026-11-09), §6.1 "Untrusted model output"; reading of `parseFragment` at HEAD `6eef4b7`. The specific gaps are recorded outside this public file.
-  Touches:
-  - src/content/renderer.ts `parseFragment`: run the allowlist before the page's held nodes are put back. Keep an element only if it is a hold placeholder or carries a `data-glossa-id` the source unit has with the same tag name. Keep an attribute only if that source element has it, and a URL-bearing attribute only if its value is byte-identical. Unwrap everything else to its text.
-  - tests/segmenter.test.ts, next to "renderer strips scripts and event handlers from a translated fragment".
-  Acceptance:
-  - Unit tests feed `parseFragment` an engine answer with elements and attributes that are absent from the source unit. None of them reaches the page; their text does.
-  - The existing renderer and segmenter tests pass. Two stub engine answers in tests/segmenter.test.ts carry elements with no `data-glossa-id`, which the allowlist unwraps, so they first get the ids a real engine hands back: "renderer bilingual mode appends a block and restore removes it" and "renderer strips scripts and event handlers from a translated fragment".
-  - The chromium and firefox smokes pass.
-  Complexity: M
-
 - [ ] P1 — G-62 — Hold IBANs, card numbers and international phone numbers as one run
   Why: `PROTECTED_PATTERN` in src/content/segmenter.ts holds these only in pieces:
   - An IBAN becomes four separate 4-digit holds, and its country code, check digits and short tail go to the engine.
