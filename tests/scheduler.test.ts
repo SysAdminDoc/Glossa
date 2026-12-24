@@ -28,7 +28,7 @@ class FakeIntersectionObserver {
 const globals = globalThis as Record<string, unknown>;
 globals.IntersectionObserver = FakeIntersectionObserver;
 
-const { createScheduler, whenVisible } = await import("../src/content/scheduler.ts");
+const { batchLimit, createScheduler, whenVisible } = await import("../src/content/scheduler.ts");
 
 function block(id: string, characters = 40) {
   const element = { id } as unknown as Element;
@@ -103,6 +103,19 @@ test("a batch is bounded by both its count and its characters", () => {
   // 50 characters each: a 120-character budget takes two, and always at least one.
   assert.equal(scheduler.next(100, 120).length, 2);
   assert.equal(scheduler.next(100, 1).length, 1, "a budget smaller than one block must still move");
+  scheduler.stop();
+});
+
+test("a run starts with small requests so the blocks on screen come back first, then goes full size", () => {
+  observed.length = 0;
+  const blocks = Array.from({ length: 60 }, (_, index) => block(`r${index}`, 200));
+  const scheduler = createScheduler(blocks);
+  const sizes = [0, 1, 2, 3].map((index) => {
+    const limit = batchLimit(index);
+    return scheduler.next(limit.items, limit.chars).length;
+  });
+  // 200 characters each: 600 takes the first two, 2000 the next eight, then 24 at a time.
+  assert.deepEqual(sizes, [2, 8, 24, 24]);
   scheduler.stop();
 });
 

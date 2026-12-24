@@ -10,6 +10,21 @@ import { segmentElement, segmentLength, type Segment } from "./segmenter.ts";
 // scrolls, so the queue re-orders itself under a moving viewport. Firefox does the same with four
 // observers and scroll-direction priorities; one observer plus "visible first" is most of the value.
 
+// How much each request of a run carries. The engine translates a request in one go and hands the
+// whole of it back at the end, so a full first request keeps the blocks on screen waiting for the
+// last of 24. Small ones come back far sooner but run slower per character, so only the first two
+// are small. Measured 2026-12-24 on es->en with the engine warm: 24 blocks (5.6K characters) in
+// 1.86 s, 3 blocks in 0.28 s, 1 block in 0.09 s, the small ones about a fifth slower per character.
+const BATCH_RAMP: ReadonlyArray<{ items: number; chars: number }> = [
+  { items: 2, chars: 600 },
+  { items: 8, chars: 2000 },
+  { items: 24, chars: 6000 }
+];
+
+export function batchLimit(index: number): { items: number; chars: number } {
+  return BATCH_RAMP[Math.min(Math.max(index, 0), BATCH_RAMP.length - 1)]!;
+}
+
 export interface Scheduler {
   readonly size: number;
   // The next batch, visible blocks first, bounded by count and by characters.

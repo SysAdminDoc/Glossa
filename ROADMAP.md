@@ -24,19 +24,6 @@ Open work only. Items come from the 2026-09-10 research pass (see RESEARCH.md) a
 
 Added 2026-09-10 from the research pass in RESEARCH.md. Ids continue from G-17.
 
-### P0
-
-### P1
-
-### P2
-
-- [ ] P2 — G-43 — Progressive per-sentence rendering
-  Why: long paragraphs appear all at once after the whole batch returns; the engine already reports sentence byte ranges that would let the first sentence render early.
-  Evidence: v0.6.0 embind surface exposes `Response.size()`, `getSourceSentence(i)`, `getTranslatedSentence(i)` (`inference/wasm/bindings`, verified 2026-09-10); translatelocally #26.
-  Touches: src/engine/bergamot.worker.ts (return sentence ranges), src/content/renderer.ts (fill a block sentence by sentence)
-  Acceptance: on the 500-paragraph fixture the first visible sentence renders before the batch completes, measured in the smoke.
-  Complexity: M
-
 ### P3
 
 - [ ] P3 — G-45 — Main-content-first mode

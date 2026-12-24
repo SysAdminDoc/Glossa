@@ -14,7 +14,7 @@ import type {
 } from "../shared/messages.ts";
 import { buildSample } from "./detect-sample.ts";
 import { OutputCache } from "./output-cache.ts";
-import { createScheduler, whenVisible } from "./scheduler.ts";
+import { batchLimit, createScheduler, whenVisible } from "./scheduler.ts";
 import { plainText, Renderer, type RenderOptions } from "./renderer.ts";
 import {
   collectFromNodes,
@@ -36,10 +36,6 @@ const INJECT_FLAG = "glossaInjected";
 const OBSERVER_DEBOUNCE_MS = 250;
 // Long enough that dragging a selection does not flash a button at every character.
 const SELECTION_DEBOUNCE_MS = 250;
-// One request carries at most this much: enough to keep the engine busy, small enough that the
-// first blocks appear quickly.
-const BATCH_MAX_ITEMS = 24;
-const BATCH_MAX_CHARS = 6000;
 
 // Attributes worth reacting to. `hidden`, `open`, `translate`, `lang` and `aria-hidden` change
 // whether a block should be translated at all; `class` and `style` only ever trigger a re-check of
@@ -376,11 +372,12 @@ async function translateSegments(
   });
 
   const scheduler = createScheduler(fresh);
-  for (;;) {
+  for (let sent = 0; ; sent++) {
     // A tab in the background is not worth the engine's time, and holding it there keeps the models
     // in memory for a reader who is not reading.
     await whenVisible();
-    const batch = scheduler.next(BATCH_MAX_ITEMS, BATCH_MAX_CHARS);
+    const limit = batchLimit(sent);
+    const batch = scheduler.next(limit.items, limit.chars);
     if (batch.length === 0) break;
     if (generation !== controller.generation) {
       unmarkAll(controller, [batch, scheduler.next(Number.MAX_SAFE_INTEGER, Number.MAX_SAFE_INTEGER)]);
