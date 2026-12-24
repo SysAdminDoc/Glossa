@@ -14,7 +14,7 @@ import {
   selectPairFiles,
   type ModelRecord
 } from "../src/shared/catalog.ts";
-import { knownLanguageCodes, languageName } from "../src/shared/languages.ts";
+import { isRtlLanguage, knownLanguageCodes, languageName } from "../src/shared/languages.ts";
 
 let counter = 0;
 function record(overrides: Partial<ModelRecord> & Pick<ModelRecord, "fileType" | "sourceLanguage" | "targetLanguage">): ModelRecord {
@@ -145,6 +145,7 @@ test("normalizeLanguageTag maps page tags to catalog codes", () => {
   assert.equal(normalizeLanguageTag("zh-Hans-CN"), "zh-Hans");
   assert.equal(normalizeLanguageTag("no"), "nb");
   assert.equal(normalizeLanguageTag("iw"), "he");
+  assert.equal(normalizeLanguageTag("fil-PH"), "tl");
   assert.equal(normalizeLanguageTag(""), null);
   assert.equal(normalizeLanguageTag(null), null);
   assert.equal(normalizeLanguageTag("x-default"), null);
@@ -266,12 +267,16 @@ test("the environment comes from the user agent and the experimental setting", (
 });
 
 test("every language the catalog can route has a display name", () => {
-  // The 56 model languages in translations-models-v2 on 2026-09-10, including the prerelease ones.
+  // The 59 model languages in translations-models-v2 on 2026-12-24, including the prerelease ones.
+  // Filipino (tl) and Uyghur (ug) arrived on 2026-10-06.
   const catalogLanguages = (
     "af ar az be bg bn bs ca cs da de el en es et eu fa fi fr gl gu he hi hr hu id is it ja kn ko " +
-    "lt lv ml mr ms nb nl nn pl pt ro ru sk sl sq sr sv ta te th tr uk ur vi zh-Hans zh-Hant"
+    "lt lv ml mr ms nb nl nn pl pt ro ru sk sl sq sr sv ta te th tl tr ug uk ur vi zh-Hans zh-Hant"
   ).split(" ");
+  assert.equal(catalogLanguages.length, 59);
   const known = new Set(knownLanguageCodes());
   const missing = catalogLanguages.filter((code) => !known.has(code) || languageName(code) === code);
   assert.deepEqual(missing, []);
+  // Uyghur is written in Arabic script.
+  assert.equal(isRtlLanguage("ug"), true);
 });

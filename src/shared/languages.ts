@@ -54,7 +54,10 @@ const NAMES: Record<string, string> = {
   ta: "Tamil",
   te: "Telugu",
   th: "Thai",
+  // The catalog's tag for Filipino, which Firefox lists under that name.
+  tl: "Filipino",
   tr: "Turkish",
+  ug: "Uyghur",
   uk: "Ukrainian",
   ur: "Urdu",
   vi: "Vietnamese",
@@ -64,7 +67,7 @@ const NAMES: Record<string, string> = {
 
 // Languages in the catalog written right to left. A translation block that does not say so renders
 // its punctuation in the wrong place and reads wrongly to a screen reader (WCAG 1.3.1).
-const RTL = new Set(["ar", "fa", "he", "ur"]);
+const RTL = new Set(["ar", "fa", "he", "ug", "ur"]);
 
 export function isRtlLanguage(code: string): boolean {
   return RTL.has(code.toLowerCase().split(/[-_]/)[0] ?? "");

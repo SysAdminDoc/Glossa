@@ -417,5 +417,7 @@ export function normalizeLanguageTag(tag: string | null | undefined): string | n
   if (lower === "iw") return "he";
   if (lower === "in") return "id";
   const primary = lower.split(/[-_]/)[0];
+  // Pages and Chrome's detector say "fil" for Filipino; the catalog files it under "tl".
+  if (primary === "fil") return "tl";
   return primary && /^[a-z]{2,3}$/.test(primary) ? primary : null;
 }

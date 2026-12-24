@@ -60,21 +60,6 @@ Added 2026-12-24 from the research pass in RESEARCH.md. Ids continue from G-59.
 
 ### P2
 
-- [ ] P2 — G-63 — Filipino and Uyghur: names, right-to-left, and the `fil` tag
-  Why: Mozilla's catalog added en↔tl 3.0 and en↔ug 3.1 on 2026-10-06 with no filter, and Firefox 158 lists Filipino. They are the only 2 of the catalog's 59 language codes missing from the static `NAMES` table in src/shared/languages.ts. As a result:
-  - The options page's target, always-translate and never-translate lists, built from `knownLanguageCodes()`, cannot offer them.
-  - The popup shows the raw codes `tl` and `ug`.
-  - Uyghur is written in Arabic script but is not in `RTL`, so its translations get `dir="ltr"`.
-  - A page tagged `lang="fil"` is not mapped to `tl`.
-  Evidence: translations-models-v2 records read 2026-12-24 (both pairs in both directions, empty `filter_expression`, all present in the GCS registry); Firefox 158 release notes; the `fillLanguages` calls in `options.ts` at lines 295, 299 and 332; `catalog.ts` `normalizeLanguageTag`.
-  Touches: src/shared/languages.ts (`NAMES`, `RTL`), src/shared/catalog.ts (`normalizeLanguageTag`: `fil` → `tl`), tests.
-  Acceptance:
-  - The options target list offers Filipino and Uyghur by name.
-  - An en→ug block carries `dir="rtl"` (renderer `labelLanguage`).
-  - `normalizeLanguageTag("fil")` returns `tl`.
-  - A unit test lists the 59 catalog codes and asserts each has a name in `NAMES`.
-  Complexity: S
-
 - [ ] P2 — G-64 — Leave HTML comments out of what the engine sees
   Why: `serializeUnit` in src/content/segmenter.ts sends the unit's markup with its comments, both on the fast path (`element.innerHTML`) and on the clone path. The engine has to carry each comment around words it is reordering. Firefox has the same defect open, and Wikipedia editors leave comments beside citations, one of them wrapping hidden prose.
   Evidence: Bugzilla 1908933, "Comments in inline tags cause issues with alignments" (NEW). On en.wikipedia.org/wiki/Genshin_Impact, 3 of 51 paragraphs have comments next to citations (2026-12-24). A grep of src for `<!--`, `COMMENT_NODE`, `createComment` and `SHOW_COMMENT` found no comment handling (2026-12-24).
