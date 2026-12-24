@@ -4,13 +4,6 @@ Open work only. Items come from the 2026-09-10 research pass (see RESEARCH.md) a
 
 ## P2
 
-- [ ] G-12 — Layout-safety regression suite
-  Why: broken layouts are the most reproducible complaint class for every competitor. A public list of sites rendered correctly is a checkable differentiator.
-  Research note 2026-09-10: seed the fixture list from competitor defects: Wikipedia infobox with an excluded descendant (immersive-translate #2997), MathJax on IEEE and ar5iv (TWP #704), Reddit comment box (kiss #670), YouTube sidebar rail (kiss #561), Mastodon root `notranslate` with per-post `translate` (TWP #651), Svelte empty text-node placeholders (TWP #393), Google News icon-font ligatures (translatelocally #4), `<ruby>` (Bugzilla 1947054), inline-block card grids (local probe 2026-09-10).
-  Touches: tests/fixtures (Wikipedia, MDN, GitHub, Hacker News snapshots), tests/smoke
-  Acceptance: each fixture translates with no horizontal overflow and no element moving more than a set threshold, measured by Playwright.
-  Complexity: M
-
 - [ ] G-56 — A catalog model the bucket's registry does not list yet
   Why: on Chrome and Edge a model can only come from Mozilla's bucket, and the bucket's registry (`db/models.json`) can trail the catalog. Azerbaijani to English 3.1 has been in the catalog since 2026-10-06 and was still missing from the registry on 2026-12-07, under any name or hash, so that one direction stops with "not available from Mozilla's model registry in this browser". It was the only one of 115 pair versions checked that day.
   Evidence: found while fixing #1, by matching every catalog model hash against the registry. English to Azerbaijani 3.1 is listed, so this is lag and not policy.
@@ -221,6 +214,5 @@ Added 2026-12-24 from the research pass in RESEARCH.md. Ids continue from G-59.
 - G-58: PR #4 (open, mergeable, 2026-12-18) does exactly this. Its lockfile also lifts `ws` to 8.23.2, past GHSA-37g9-w4hg-h9qr (high, published 2026-12-01, which G-58 does not name). happy-dom 21.0.0 disables CSS and iframe loading by default. No unit test references `frame.html` or a stylesheet (grep 2026-12-24), so that change should not bite; running the suite on the PR confirms it.
 - G-56: the 2026-12-24 census (registry generated 2026-12-24T00:44Z) still lacks az→en 3.1. The other six registry misses are older versions whose newer version is present.
 - G-59: Chrome's documentation, updated 2026-12-02, confirms both behaviours the existing pack claim (`ChromeEngine.claimPack`, G-10) is built around: `NotAllowedError` without user activation, and every pair reported "downloadable" until a site creates a translator for it. Chrome stable 159.0.8154.113 (2026-12-17) is the version to re-run the smoke on, and 160 has been in early stable since 2026-12-09 (160.0.8195.19), with no Translator change in its release notes.
-- G-12: add the citations fixture from G-60 and an HTML-comment case from G-64. Google Maps icon glyphs replaced with invented words (Bugzilla 2094646, moved to mozilla/translations#1489 as a ro→en model problem) supports the uncommitted icon-font hold, but its selector misses Maps: Maps' page CSS defines `.google-symbols { font-family: 'Google Symbols' }` (fetched 2026-12-24), and `NON_TEXT_SELECTOR` matches only `[class*="material-icons"], [class*="material-symbols"]`. Add `.google-symbols` and a fixture span using it.
 - G-16: read-frog v1.64.0 (2026-12-01) put an "Open in Read Frog" button over Chrome's and Edge's PDF viewer, a smaller first step than translating inside the viewer. kiss-translator v2.2.0 (2026-11-09) translates PDF and EPUB files.
 - G-17: read-frog #1169 (Firefox for Android support) has 6 thumbs-up and 23 comments, and TranslateLocally for the Browser has had the same request open since 2022 (#63).

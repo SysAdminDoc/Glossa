@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <title>Libros</title>
+    <link rel="stylesheet" href="_base.css" />
+    <style>
+      .grid { width: 660px; font-size: 0; }
+      .card { display: inline-block; width: 200px; margin: 0 20px 20px 0; vertical-align: top; font-size: 14px; border: 1px solid #ddd; }
+      .card .title { font-weight: bold; }
+    </style>
+  </head>
+  <body>
+    <!-- Inline-block cards (local probe 2026-09-10): a translation must not widen a card and wrap the row. -->
+    <div class="grid" data-layout-contain>
+      <a class="card" href="#" data-layout-anchor><div class="title" data-layout-translated>Cien años de soledad</div><div>Novela, doce euros</div></a>
+      <a class="card" href="#" data-layout-anchor><div class="title" data-layout-translated>El túnel</div><div>Novela, nueve euros</div></a>
+      <a class="card" href="#" data-layout-anchor><div class="title" data-layout-translated>Ficciones</div><div>Cuentos, diez euros</div></a>
+      <a class="card" href="#" data-layout-anchor><div class="title" data-layout-translated>La casa de los espíritus</div><div>Novela, once euros</div></a>
+      <a class="card" href="#" data-layout-anchor><div class="title" data-layout-translated>Rayuela</div><div>Novela, trece euros</div></a>
+      <a class="card" href="#" data-layout-anchor><div class="title" data-layout-translated>Pedro Páramo</div><div>Novela, ocho euros</div></a>
+    </div>
+  </body>
+</html>

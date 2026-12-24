@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <title>Lista</title>
+    <link rel="stylesheet" href="_base.css" />
+  </head>
+  <body>
+    <!-- Svelte and similar frameworks leave empty text nodes as anchors between elements (TWP #393). -->
+    <main id="app" data-layout-anchor></main>
+    <script>
+      const app = document.getElementById("app");
+      const heading = document.createElement("h1");
+      heading.append(document.createTextNode(""), "Tareas pendientes para esta semana", document.createTextNode(""));
+      heading.setAttribute("data-layout-translated", "");
+      app.append(document.createTextNode(""), heading, document.createTextNode(""));
+      for (const task of ["Devolver los libros a la biblioteca", "Comprar fruta en el mercado", "Llamar al fontanero por la avería"]) {
+        const item = document.createElement("p");
+        item.append(document.createTextNode(""), task, document.createTextNode(""), document.createTextNode(" antes del viernes."));
+        item.setAttribute("data-layout-translated", "");
+        app.append(item, document.createTextNode(""));
+      }
+    </script>
+  </body>
+</html>

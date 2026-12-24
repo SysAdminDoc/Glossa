@@ -104,6 +104,8 @@ npm run build           # writes dist/chrome, dist/firefox, and one ZIP per targ
 
 `npm run smoke:mirror` builds a small Spanish to English mirror under `.tmp/mirror` the first time, serves it from the loopback server, and translates the fixture through it. It fails if any request reaches a Mozilla or Google host, and also if the mirror's own files are missing from what the extension fetched.
 
+`npm run smoke:layout` translates every page in `tests/fixtures/layout/` in both display modes and restores it in between. Each page copies a layout some translator has broken: a Wikipedia infobox and citations, MathJax, icon fonts, a Mastodon post, a card grid, `<ruby>` and a few more. Data attributes on the page say what must not move or change, and no page may gain a horizontal scrollbar.
+
 `npm run verify:release` runs everything, which is the checks above, every browser smoke and the axe pass. `GLOSSA_SMOKE_PIVOT=1` adds a Spanish to French run, which goes through English and downloads a second model. `npm run smoke:a11y` runs axe against the popup, the options page and a translated page, and fails on any violation.
 
 `npm run bump 0.3.0` moves every version string and dates the changelog heading. `npm run release` builds the artifacts with their SHA-256 sidecars and a CRX. `npm run release:publish` also tags the commit and creates the GitHub release. The CRX signing key is generated into a gitignored `glossa.pem` on first use, and keeping that file is what keeps the extension id stable.

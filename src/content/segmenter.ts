@@ -35,7 +35,13 @@ export type Hold = Element | Text | DocumentFragment;
 // a link and two bracket spans) gave the engine places to put prose, and Wikipedia's nowrap
 // superscripts then filled with translated sentences (issue #5).
 export const NOTE_MARKER_SELECTOR = 'sup.reference, sup.mw-ref, [role="doc-noteref" i]';
-const HOLD_SELECTOR = `code, kbd, samp, var, math, [translate="no" i], .notranslate, ${NOTE_MARKER_SELECTOR}`;
+// Also held whole: rendered mathematics (MathJax, KaTeX, MathML), which the engine would rewrite
+// (`b²` came back as `b2`, TWP #704), and icon fonts, whose "text" is a ligature naming the glyph
+// (`search`, `open_in_new`): translated, it is a different word and no icon at all. Google Maps
+// sets its glyphs in `.google-symbols`.
+const NON_TEXT_SELECTOR =
+  'mjx-container, .MathJax, .katex, math, [class*="material-icons"], [class*="material-symbols"], .google-symbols';
+const HOLD_SELECTOR = `code, kbd, samp, var, [translate="no" i], .notranslate, ${NOTE_MARKER_SELECTOR}, ${NON_TEXT_SELECTOR}`;
 export const HOLD_ATTRIBUTE = "data-glossa-hold";
 
 // Every element inside a unit is numbered before the unit is sent. The engine carries data-*
@@ -181,6 +187,8 @@ function visit(children: Node[], out: Segment[], options: SegmentOptions): void 
     const element = child as Element;
     if (shouldSkip(element, options)) {
       if ((element as HTMLElement).hidden) options.deferred?.add(element);
+      // A protected region can hand parts of itself back, and those are the page's to translate.
+      else if (isProtected(element)) visit(takenBack(element), out, options);
       continue;
     }
 
@@ -320,12 +328,28 @@ export function attributeMarker(attribute: string): string {
 
 // Anything the page marked as untranslatable, checked without the rest of the skip rules: an input
 // inside a `translate="no"` block still has a placeholder, and it still must not be touched.
+// The nearest element that says anything decides. translate="no" and the notranslate class protect
+// a subtree, and translate="yes" (or an empty translate) takes part of one back, the way the
+// attribute is specified: Mastodon marks its whole app notranslate and every post translate="yes"
+// (TWP #651).
+const TRANSLATE_MARKERS = "[translate], .notranslate";
+
 function isProtected(element: Element): boolean {
+  for (let marker = element.closest(TRANSLATE_MARKERS); marker; marker = marker.parentElement?.closest(TRANSLATE_MARKERS) ?? null) {
+    const value = marker.getAttribute("translate")?.trim().toLowerCase();
+    if (value === "yes" || value === "") return false;
+    if (value === "no" || marker.classList.contains("notranslate")) return true;
+  }
+  // No marker in the tree. A browser's `translate` property can still say no (a script set it, or
+  // the state comes from somewhere a selector cannot see), and it is the browser's own answer.
   const html = element as HTMLElement;
-  // `translate` reflects the inherited state, so it covers ancestors in one read. Only where the
-  // property is missing does this have to walk, and then it walks once for both conventions.
-  if ("translate" in html && html.translate === false) return true;
-  return Boolean(element.closest('[translate="no" i], .notranslate'));
+  return "translate" in html && html.translate === false;
+}
+
+// The parts of a protected region its page handed back with translate="yes", outermost only.
+function takenBack(region: Element): Element[] {
+  const islands = Array.from(region.querySelectorAll('[translate="yes" i], [translate=""]'));
+  return islands.filter((island) => !islands.some((other) => other !== island && other.contains(island)));
 }
 
 // The language this unit is written in, as the page declares it. A `lang` deeper in the tree wins
@@ -734,15 +758,9 @@ export function shouldSkip(element: Element, options: SegmentOptions): boolean {
   if (SKIP_TAGS.has(element.tagName)) return true;
   if (element.hasAttribute(UNIT_ATTRIBUTE)) return true;
   if (element.classList.contains(TRANSLATION_CLASS)) return true;
-  if (element.classList.contains("notranslate")) return true;
+  if (element.matches(NON_TEXT_SELECTOR)) return true;
+  if (isProtected(element)) return true;
   const html = element as HTMLElement;
-  // `translate` reflects the inherited translate="no" state, which covers ancestors too. Older
-  // DOM implementations lack the property, so fall back to walking the ancestors.
-  if ("translate" in html) {
-    if (html.translate === false) return true;
-  } else if (element.closest('[translate="no" i]')) {
-    return true;
-  }
   if (html.hidden) return true;
   if (options.skipFormFields && html.isContentEditable) return true;
   if (element.getAttribute("aria-hidden") === "true" && !element.querySelector("*")) return true;

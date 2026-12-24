@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <title>Comentarios</title>
+    <link rel="stylesheet" href="_base.css" />
+    <style>
+      form { width: 600px; border: 1px solid #ccc; border-radius: 8px; }
+      .toolbar { display: flex; gap: 4px; padding: 4px; border-bottom: 1px solid #eee; }
+      .toolbar button { width: 32px; height: 28px; }
+      .editor { min-height: 80px; padding: 8px; }
+    </style>
+  </head>
+  <body>
+    <!-- Reddit's comment box (kiss #670): the reader's own draft must stay as typed. -->
+    <p data-layout-translated>Únete a la conversación y deja tu opinión sobre el artículo.</p>
+    <form id="box" data-layout-anchor data-layout-contain>
+      <div class="toolbar"><button type="button" aria-label="Negrita">B</button><button type="button" aria-label="Cursiva">I</button><button type="button" aria-label="Enlace">L</button></div>
+      <div class="editor" contenteditable="true" data-layout-keep>Estoy escribiendo un comentario que todavía no he enviado.</div>
+      <textarea placeholder="Escribe una respuesta" rows="2" cols="60"></textarea>
+    </form>
+  </body>
+</html>

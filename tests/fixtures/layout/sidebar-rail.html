@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <title>Vídeos</title>
+    <style>
+      body { margin: 0; font: 14px/1.4 system-ui, sans-serif; }
+      .rail { position: fixed; top: 0; left: 0; width: 72px; display: flex; flex-direction: column; gap: 8px; padding-top: 8px; overflow: hidden; }
+      .rail a { display: flex; flex-direction: column; align-items: center; font-size: 10px; text-align: center; color: inherit; text-decoration: none; }
+      .rail svg { width: 24px; height: 24px; }
+      main { margin-left: 88px; padding: 16px; max-width: 800px; }
+    </style>
+  </head>
+  <body>
+    <!-- YouTube's mini guide (kiss #561): short labels in a fixed-width rail. -->
+    <nav class="rail" id="rail" data-layout-anchor data-layout-contain>
+      <a href="#"><svg viewBox="0 0 24 24"><rect width="24" height="24" /></svg><span>Inicio</span></a>
+      <a href="#"><svg viewBox="0 0 24 24"><rect width="24" height="24" /></svg><span>Suscripciones</span></a>
+      <a href="#"><svg viewBox="0 0 24 24"><rect width="24" height="24" /></svg><span>Biblioteca</span></a>
+      <a href="#"><svg viewBox="0 0 24 24"><rect width="24" height="24" /></svg><span>Historial</span></a>
+    </nav>
+    <main data-layout-anchor>
+      <h1 data-layout-translated>Vídeos recomendados para ti</h1>
+      <p data-layout-translated>Estos vídeos se eligen según lo que has visto antes y lo que ven otras personas con gustos parecidos.</p>
+    </main>
+  </body>
+</html>

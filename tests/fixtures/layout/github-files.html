@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <title>Repositorio</title>
+    <link rel="stylesheet" href="_base.css" />
+    <style>
+      .files { width: 800px; border: 1px solid #ddd; border-radius: 6px; }
+      .row { display: grid; grid-template-columns: 200px 1fr 120px; gap: 8px; padding: 6px 12px; border-top: 1px solid #eee; }
+      .name { font-family: monospace; }
+      .when { color: #777; text-align: right; white-space: nowrap; }
+    </style>
+  </head>
+  <body>
+    <!-- A GitHub file list: fixed columns, file names that are not prose, commit messages that are. -->
+    <div class="files" data-layout-anchor data-layout-contain>
+      <div class="row"><span class="name" translate="no" data-layout-keep>src/index.ts</span><span class="message" data-layout-translated>Corrige el cálculo de la fecha de entrega</span><span class="when">hace dos días</span></div>
+      <div class="row"><span class="name" translate="no" data-layout-keep>README.md</span><span class="message" data-layout-translated>Explica cómo instalar el proyecto en Windows</span><span class="when">hace una semana</span></div>
+      <div class="row"><span class="name" translate="no" data-layout-keep>package.json</span><span class="message" data-layout-translated>Actualiza las dependencias de desarrollo</span><span class="when">hace un mes</span></div>
+    </div>
+  </body>
+</html>

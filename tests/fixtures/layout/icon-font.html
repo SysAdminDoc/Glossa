@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <title>Noticias</title>
+    <link rel="stylesheet" href="_base.css" />
+    <style>
+      header { display: flex; align-items: center; gap: 12px; width: 600px; }
+      .material-icons, .material-symbols-outlined, .google-symbols { font-size: 20px; width: 24px; overflow: hidden; display: inline-block; }
+    </style>
+  </head>
+  <body>
+    <!-- Google News draws icons with ligatures (translatelocally #4): the word "search" is the icon, not text. -->
+    <header data-layout-anchor>
+      <button type="button"><span class="material-symbols-outlined" data-layout-keep>menu</span></button>
+      <span data-layout-translated>Noticias de última hora</span>
+      <button type="button"><i class="material-icons" data-layout-keep>search</i></button>
+    </header>
+    <p data-layout-translated>El ayuntamiento ha aprobado el nuevo horario de la biblioteca. <a href="#">Leer la noticia completa <span class="material-icons" data-layout-keep>open_in_new</span></a></p>
+    <!-- Google Maps sets its glyphs in `.google-symbols` (Bugzilla 2094646 saw them come back as invented words). -->
+    <p data-layout-translated><span class="google-symbols" data-layout-keep>directions</span> Cómo llegar a la biblioteca municipal desde la estación de autobuses.</p>
+  </body>
+</html>
