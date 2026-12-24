@@ -143,7 +143,7 @@ Top opportunities, in order:
   - `GB29 NWBK 6016 1331 9268 19` gives three holds. `ES9121000418450200051332` gives none.
   - `+34 912 345 678` gives none, and `+1 (555) 123-4567` holds only `4567`.
   - A spaced 16-digit card number becomes four unrelated holds.
-  - `v1.2.3` and ISO dates are held whole.
+  - The `1.2.3` of `v1.2.3` and ISO dates are held whole.
 - Mozilla registry census: seven catalog model records are missing from the registry by hash. Only az→en 3.1 is the newest version of its pair (G-56, unchanged since 2026-12-07). en↔tl 3.0 and en↔ug 3.1 are present.
 - Code read of `translatePage` in `src/content/content.ts`: with `translate="no"` or `.notranslate` on `<html>`, `collectSegments` returns nothing, and `controller.state.translated = controller.state.lastError === null || controller.state.blocksDone > 0` marks the page translated with 0 blocks and no message.
 
