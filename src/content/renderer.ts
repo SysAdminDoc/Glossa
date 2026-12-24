@@ -7,6 +7,7 @@ import {
   HOLD_ATTRIBUTE,
   ID_ATTRIBUTE,
   KEEP_ATTRIBUTE,
+  NOTE_MARKER_SELECTOR,
   PAD_ATTRIBUTE,
   PARAGRAPH_TAGS,
   TRANSLATION_CLASS,
@@ -708,6 +709,12 @@ function parseFragment(html: string, holds: Hold[]): Node[] {
   for (const placeholder of doc.body.querySelectorAll(`var[${HOLD_ATTRIBUTE}]`)) {
     const index = Number(placeholder.getAttribute(HOLD_ATTRIBUTE));
     const original = holds[index];
+    // A footnote marker belongs once in its sentence. The engine sometimes repeats it, and a second
+    // `[1]` is noise rather than meaning, unlike a repeated name or code span.
+    if (original && placed.has(index) && original.nodeType === Node.ELEMENT_NODE && (original as Element).matches(NOTE_MARKER_SELECTOR)) {
+      placeholder.remove();
+      continue;
+    }
     if (original) {
       const copy = doc.importNode(original, true);
       if (copy.nodeType === Node.ELEMENT_NODE) {

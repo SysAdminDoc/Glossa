@@ -110,22 +110,6 @@ Added 2026-12-24 from the research pass in RESEARCH.md. Ids continue from G-59.
 
 ### P1
 
-- [ ] P1 — G-60 — Hold citation and footnote markers whole, once, and with no added space
-  Why: issue #5. Wikipedia's citation superscripts reach the engine as ordinary inline markup. Prose gets aligned into their `cite-bracket` spans, 150 `nowrap` superscripts fill with translated text, the layout gains blank areas and overflows sideways, and one citation comes back twice. Marking them `translate="no"` fixed every case for the reporter. 47 of the 51 paragraphs in the reporter's article carry citations, so this hits most MediaWiki articles.
-  Evidence: #5 (Brave, en→ja, bilingual) and its workaround. en.wikipedia.org/wiki/Genshin_Impact on 2026-12-24 has 261 citations (Parsoid `sup.mw-ref.reference` and `sup.reference.nowrap`). Firefox's merge code notes elements the engine duplicates "on Wikipedia articles" (`translations-document.sys.mjs`). TWP left `sup` untranslated after its #647, kiss-translator keeps `cite`, and read-frog's Wikipedia rule excludes `.mw-cite-backlink`. DPUB-ARIA 1.1 `doc-noteref` is the standard role for a footnote reference.
-  Touches:
-  - src/content/segmenter.ts `HOLD_SELECTOR`: add citation markup (`sup.reference`, `sup.mw-ref`, `[role="doc-noteref"]`), not every `sup`. The uncommitted G-12 work edits the same line, so land them together.
-  - src/content/segmenter.ts `serializeUnit`: record pad sides on element holds, the way `protectText` does for text runs.
-  - src/content/renderer.ts `parseFragment`: drop a repeated placeholder for a footnote marker instead of placing a second copy.
-  - tests/fixtures/layout: a citations fixture with Parsoid and legacy markup, `doc-noteref`, and a citation right after a CJK sentence.
-  - tests/segmenter.test.ts.
-  Acceptance: on the fixture and the live article, en→ja and en→de, in both display modes:
-  - Every citation's text is byte-identical to the source and appears exactly as often as in the source.
-  - No citation element contains translated prose.
-  - No space is inserted between a sentence and its citation where the source had none.
-  - The layout smoke reports no new horizontal overflow.
-  Complexity: M
-
 - [ ] P1 — G-70 — Build every model on a fresh engine instance until Mozilla ships a fixed engine
   Why: the Bergamot build Glossa pins has an open defect: a model built after earlier translations in the same WebAssembly instance reads a leftover value for `max-length-break`, so it either traps with "memory access out of bounds" or quietly cuts sentences every 15 or so tokens ("l'année prochaine" became "the 'year next" in the reporter's app). Glossa's worker keeps up to three models and builds a missing one into the running instance on `load-route`. A pivot route after a direct one (es→en, then es→fr through English), a mixed-language page, or the options page's Download all build a model after earlier work. The memory smoke runs exactly that sequence and checks only heap size, so nothing would notice the worse output.
   Evidence:

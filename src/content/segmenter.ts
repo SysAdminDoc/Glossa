@@ -31,7 +31,11 @@ export type Hold = Element | Text | DocumentFragment;
 // Bergamot can drop their contents in HTML translation mode, so these elements,
 // along with translate="no" and .notranslate, are replaced with placeholders.
 // The renderer restores the original elements after translation.
-const HOLD_SELECTOR = 'code, kbd, samp, var, math, [translate="no" i], .notranslate';
+// Footnote and citation markers are held too. Sent as markup, MediaWiki's `[1]` (a `sup` holding
+// a link and two bracket spans) gave the engine places to put prose, and Wikipedia's nowrap
+// superscripts then filled with translated sentences (issue #5).
+export const NOTE_MARKER_SELECTOR = 'sup.reference, sup.mw-ref, [role="doc-noteref" i]';
+const HOLD_SELECTOR = `code, kbd, samp, var, math, [translate="no" i], .notranslate, ${NOTE_MARKER_SELECTOR}`;
 export const HOLD_ATTRIBUTE = "data-glossa-hold";
 
 // Every element inside a unit is numbered before the unit is sent. The engine carries data-*
@@ -359,6 +363,9 @@ export function serializeUnit(element: Element, glossary?: Glossary | null): { h
     if (held.parentElement?.closest(HOLD_SELECTOR)) return;
     const placeholder = clone.ownerDocument.createElement("var");
     placeholder.setAttribute(HOLD_ATTRIBUTE, String(index));
+    // The sides where the page had whitespace, as text-run holds record them, so a marker glued to
+    // its sentence ("ciudad.[1]") never comes back with a space in front.
+    placeholder.setAttribute(PAD_ATTRIBUTE, elementPadSides(held));
     placeholder.textContent = held.textContent ?? "";
     held.replaceWith(placeholder);
   });
@@ -642,6 +649,17 @@ const SPACE = /\s/u;
 function padSides(data: string, start: number, end: number): string {
   const left = start === 0 || SPACE.test(data.charAt(start - 1));
   const right = end >= data.length || SPACE.test(data.charAt(end));
+  return `${left ? "l" : ""}${right ? "r" : ""}`;
+}
+
+// The same for a whole element: what touches it is the last character of whatever comes before it
+// and the first of whatever comes after, text or element. Nothing on a side counts as space, the
+// way a run at the edge of a text node does.
+function elementPadSides(element: Element): string {
+  const before = element.previousSibling?.textContent ?? "";
+  const after = element.nextSibling?.textContent ?? "";
+  const left = before === "" || SPACE.test(before.slice(-1));
+  const right = after === "" || SPACE.test(after.charAt(0));
   return `${left ? "l" : ""}${right ? "r" : ""}`;
 }
 

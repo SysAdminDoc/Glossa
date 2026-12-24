@@ -2,6 +2,12 @@
 
 All notable changes to Glossa are recorded here. Dates are ISO (YYYY-MM-DD).
 
+## Unreleased
+
+### Fixed
+- Wikipedia citations like `[8]` stay as they are now. Translated prose used to end up inside the little superscripts, which don't wrap, so articles got big blank gaps and scrolled sideways. A citation also came back twice now and then. Footnote markers (MediaWiki's, and anything marked as a footnote reference) are kept whole, show up once, and sit right against their sentence the way the page had them. Reported by [fractal39](https://github.com/fractal39) in [#5](https://github.com/SysAdminDoc/Glossa/issues/5), whose workaround showed the way.
+- Inline code and other text Glossa keeps as written no longer gets a space pushed in next to it where the page had none.
+
 ## [0.4.0] - 2026-12-07
 
 ### Added

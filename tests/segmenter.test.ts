@@ -87,12 +87,12 @@ test("code, pre, translate=no, notranslate, hidden, and inputs are skipped", () 
   assert.deepEqual(texts, ["Ejecuta npm install ahora.", "Marca registrada"]);
   // Inline code is protected with a placeholder and restored after translation.
   const code = segments[0] as { html: string; holds: Element[] };
-  assert.match(code.html, /<var data-glossa-hold="0">npm install<\/var>/);
+  assert.match(code.html, /<var data-glossa-hold="0" data-glossa-pad="lr">npm install<\/var>/);
   assert.equal(code.holds.length, 1);
   assert.equal(code.holds[0]?.tagName, "CODE");
   // An inline translate="no" span becomes a var placeholder the engine copies verbatim.
   const brand = segments[1] as { html: string; holds: Element[] };
-  assert.equal(brand.html, '<var data-glossa-hold="0">Marca</var> registrada');
+  assert.equal(brand.html, '<var data-glossa-hold="0" data-glossa-pad="lr">Marca</var> registrada');
   // The placeholder replaced the numbered element, so no stray numbering is left in the fragment.
   assert.equal(brand.holds.length, 1);
   // The live element carries its number until the unit is restored.
@@ -536,6 +536,35 @@ test("renderer leaves punctuation tight against inline code", () => {
   const renderer = new Renderer();
   renderer.apply(segment, "Type <code>ls</code>, then <code>cd</code>.", { displayMode: "replace", showOriginalOnHover: false, targetLanguage: "en" });
   assert.equal(window.document.getElementById("p")!.textContent, "Type ls, then cd.");
+});
+
+test("a citation marker is held whole, comes back once, and gains no space", () => {
+  const cite = `<sup id="cite_ref-1" class="reference"><a href="#cite_note-1"><span class="cite-bracket">[</span>1<span class="cite-bracket">]</span></a></sup>`;
+  const source = `La ciudad tiene un puerto antiguo${cite} y es famosa por su mercado.`;
+  for (const displayMode of ["replace", "bilingual"] as const) {
+    const body = load(`<p id="p">${source}</p>`);
+    const [segment] = collectSegments(body, options);
+    assert.ok(segment && segment.kind === "element");
+    const html = (segment as { html: string }).html;
+    const held = html.match(/<var [^>]*>\[1\]<\/var>/)?.[0];
+    assert.ok(held, `the marker was not sent as one placeholder: ${html}`);
+    assert.doesNotMatch(html, /cite-bracket|<a /, "the marker's markup went to the engine");
+    assert.match(held, /data-glossa-pad="r"/, "the marker touches its word on the left");
+    // The engine drops the space after it and repeats it at the end of the sentence.
+    const renderer = new Renderer();
+    renderer.apply(segment, `The city has an old port${held}and is famous for its market${held}.`, {
+      displayMode,
+      showOriginalOnHover: false,
+      targetLanguage: "en"
+    });
+    const p = window.document.getElementById("p")!;
+    const out = displayMode === "replace" ? p : p.querySelector("glossa-translation")!;
+    assert.equal(out.textContent, "The city has an old port[1] and is famous for its market.");
+    assert.equal(out.querySelectorAll("sup.reference").length, 1);
+    assert.equal(out.querySelector("sup.reference")!.innerHTML, cite.replace(/^<sup[^>]*>|<\/sup>$/g, ""));
+    renderer.restoreAll();
+    assert.equal(p.innerHTML, source);
+  }
 });
 
 test("renderer strips scripts and event handlers from a translated fragment", () => {
