@@ -2,18 +2,6 @@
 
 Open work only. Items come from the 2026-09-10 research pass (see RESEARCH.md) and from what the first scaffold left unfinished. Ordered by priority, then by root-cause fixes before polish.
 
-## P3
-
-- [ ] G-17 — Firefox for Android
-  Research note 2026-09-10: needs `browser_specific_settings.gecko_android` (Firefox Android 113+) or the listing is desktop-only; `background.scripts` is correct because background service workers are unsupported there; WASM SIMD exists on arm64 only (Firefox 90, Bugzilla 1625130), never arm32, so armeabi-v7a devices must get a readable "unsupported CPU" error (G-28); the catalog's Android-gated `base-memory` records (G-25) are the ones Firefox Android uses; `data_collection_permissions` needs Firefox Android 142.
-  Why: as of 2026-09-10 nothing offline works on mobile. Firefox Android supports MV3 extensions and the engine needs SIMD, which recent phones have.
-  Acceptance: the Firefox build installs on Firefox Android and translates the fixture.
-  Complexity: L
-
-## Research-Driven Additions
-
-Added 2026-09-10 from the research pass in RESEARCH.md. Ids continue from G-17.
-
 ### P3
 
 - [ ] P3 — G-45 — Main-content-first mode
@@ -29,37 +17,3 @@ Added 2026-09-10 from the research pass in RESEARCH.md. Ids continue from G-17.
   Touches: src/content/segmenter.ts (split the partly matched element at the run boundary, cloning it the way Range.extractContents does, so the matched part is held and the rest stays prose), src/content/renderer.ts (put the split element back whole on restore), tests/split-protected.test.ts
   Acceptance: in both review probes the neighbouring prose still reaches the engine and the whole address comes back byte for byte, in both display modes, with the page's tag intact after "show original".
   Complexity: M
-
-- [ ] P3 — G-52 — Make the Firefox smoke's "page translated" wait independent of language groups
-  Why: the smoke brings the page tab to the front until no unit is `pending`, but `translateByLanguage` marks one language group pending at a time, so on a profile with a second route installed the wait can pass between groups and the popup tab hides the page again mid-run. A fresh profile never has a second route, so it does not bite today.
-  Evidence: adversarial review 2026-09-10 (finding 9); `select_tab` wait in tests/smoke/firefox.smoke.py.
-  Touches: tests/smoke/firefox.smoke.py (wait on a completion signal the content script exposes, or read the popup's state from the chrome context without selecting its tab)
-  Acceptance: the smoke passes with an Arabic to English model already installed.
-  Complexity: S
-
-- [ ] P3 — G-46 — Learner hover delay for the selection popover
-  Why: a configurable delay before the translation appears lets a learner guess first; it is the one idea in the hover-translator category with sustained praise.
-  Evidence: TransOver (100k users, delay setting); Reverso's idiom auto-expansion.
-  Touches: src/content/content.ts (depends on G-07), src/options
-  Acceptance: with a 2 s delay set, the popover shows the source first and fills the translation after the delay.
-  Complexity: S
-
-## Research-Driven Additions — 2026-12-24
-
-Added 2026-12-24 from the research pass in RESEARCH.md. Ids continue from G-59.
-
-### P3
-
-- [ ] P3 — G-69 — Bilingual YouTube captions
-  Why: both open-source competitors already translate video subtitles (kiss-translator on YouTube since v2.0.0, 2025-10-14) and extended it this quarter. Immersive Translate's request for more video sites has been open since 2023. Captions are also text a reader cannot select and translate by hand.
-  Evidence: immersive-translate #1179 (open since 2023-12-04, 18 thumbs-up); read-frog v1.58.0 (2026-11-05, Bilibili subtitles); kiss-translator v2.2.10 (2026-12-19, YouTube subtitle sentence splitting).
-  Touches: src/content (a caption source for YouTube's caption container that joins lines into sentences before translating), src/options (on/off), tests/smoke.
-  Acceptance:
-  - First, record what Glossa's mutation observer does today on a captioned YouTube video.
-  - Then, with the option on, each caption line shows its translation beneath it before the next line replaces it.
-  - Turning the option off leaves YouTube's own captions untouched.
-  Complexity: L
-
-### Notes on existing items
-
-- G-17: read-frog #1169 (Firefox for Android support) has 6 thumbs-up and 23 comments, and TranslateLocally for the Browser has had the same request open since 2022 (#63).
