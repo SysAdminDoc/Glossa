@@ -48,8 +48,13 @@ export function createScheduler(segments: Segment[], inMain?: (segment: Segment)
     else byElement.set(element, [segment]);
   }
 
-  // Blocks of the main content not yet handed out.
-  let mainRemaining = inMain ? segments.filter(inMain).length : 0;
+  // Blocks of the main content not yet handed out. Which blocks those are is settled here, once:
+  // the page (or the translation being written into it) can move or drop an element while the run
+  // is under way, and a block that counted as main but no longer answers as main would never be
+  // taken by the main passes, so the batches would come back empty with the rest of the page still
+  // waiting.
+  const main = new Set<Segment>(inMain ? segments.filter(inMain) : []);
+  const isMain = (segment: Segment): boolean => main.has(segment);
 
   let observer: IntersectionObserver | null = null;
   if (typeof IntersectionObserver === "function") {
@@ -85,7 +90,7 @@ export function createScheduler(segments: Segment[], inMain?: (segment: Segment)
       batch.push(segment);
       budget.chars += length;
       from.delete(segment);
-      if (inMain?.(segment)) mainRemaining--;
+      main.delete(segment);
     }
   }
 
@@ -96,12 +101,12 @@ export function createScheduler(segments: Segment[], inMain?: (segment: Segment)
     next(maxItems: number, maxChars: number): Segment[] {
       const batch: Segment[] = [];
       const budget = { chars: 0 };
-      if (inMain) {
-        take(visible, batch, budget, maxItems, maxChars, inMain);
-        take(waiting, batch, budget, maxItems, maxChars, inMain);
+      if (main.size > 0) {
+        take(visible, batch, budget, maxItems, maxChars, isMain);
+        take(waiting, batch, budget, maxItems, maxChars, isMain);
         // While any of the article is still to go, the menus and sidebars wait, even the short ones
         // that would fit in what this batch has left.
-        if (mainRemaining > 0) return batch;
+        if (main.size > 0) return batch;
       }
       take(visible, batch, budget, maxItems, maxChars);
       take(waiting, batch, budget, maxItems, maxChars);
@@ -112,7 +117,7 @@ export function createScheduler(segments: Segment[], inMain?: (segment: Segment)
       observer = null;
       waiting.clear();
       visible.clear();
-      mainRemaining = 0;
+      main.clear();
     }
   };
 }

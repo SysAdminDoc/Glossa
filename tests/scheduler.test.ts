@@ -100,6 +100,22 @@ test("a short menu entry doesn't slip into the room an article block left in a b
   scheduler.stop();
 });
 
+test("a block that leaves the article mid-run doesn't strand the rest of the page", () => {
+  observed.length = 0;
+  const blocks = [block("nav", 10), block("intro", 100), block("body", 100)];
+  const article = new Set([blocks[1]!.element, blocks[2]!.element]);
+  const scheduler = createScheduler(blocks, (segment) => article.has((segment as { element: Element }).element));
+  assert.deepEqual(ids(scheduler.next(1, 10_000) as never), ["intro"]);
+  // The page takes `body` out of the article while the first batch is at the engine.
+  article.delete(blocks[2]!.element);
+  // It was an article block when the run started, so it still goes before the menu, and the queue
+  // empties: no batch comes back empty with blocks still waiting.
+  assert.deepEqual(ids(scheduler.next(1, 10_000) as never), ["body"]);
+  assert.deepEqual(ids(scheduler.next(1, 10_000) as never), ["nav"]);
+  assert.equal(scheduler.size, 0);
+  scheduler.stop();
+});
+
 test("scrolling re-orders what is left", () => {
   observed.length = 0;
   const blocks = ["a", "b", "c", "d"].map((id) => block(id));
