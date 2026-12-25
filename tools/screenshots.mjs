@@ -64,11 +64,12 @@ try {
   await popup.waitForSelector("#action:not([disabled])", { timeout: 60_000 });
   await popup.selectOption("#target", "en");
   await popup.waitForFunction(() => /Download|Translate page/.test(document.getElementById("action")?.textContent ?? ""), null, { timeout: 60_000 });
-  await popup.screenshot({ path: path.join(outDir, "popup-before.png") });
+  // The whole popup, however tall its rows make it: a fixed window cut the bottom off once a row was added.
+  await popup.screenshot({ path: path.join(outDir, "popup-before.png"), fullPage: true });
 
   await popup.click("#action");
   await popup.waitForFunction(() => document.getElementById("action")?.textContent === "Show original", null, { timeout: 240_000 });
-  await popup.screenshot({ path: path.join(outDir, "popup-after.png") });
+  await popup.screenshot({ path: path.join(outDir, "popup-after.png"), fullPage: true });
   await page.bringToFront();
   await page.screenshot({ path: path.join(outDir, "page-bilingual.png"), fullPage: false });
 
@@ -82,7 +83,7 @@ try {
   await light.waitForFunction(() => document.getElementById("action")?.textContent === "Show original", null, {
     timeout: 60_000
   });
-  await light.screenshot({ path: path.join(outDir, "popup-light.png") });
+  await light.screenshot({ path: path.join(outDir, "popup-light.png"), fullPage: true });
   await light.close();
 
   const options = await context.newPage();
