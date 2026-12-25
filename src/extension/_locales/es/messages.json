@@ -164,6 +164,60 @@
   "popupTranslatedBlocksLibre": {
     "message": "$1 bloques traducidos con tu servidor en $2."
   },
+  "readerTitle": {
+    "message": "Lector de PDF de Glossa"
+  },
+  "readerOriginal": {
+    "message": "Abrir el original"
+  },
+  "readerFrom": {
+    "message": "De"
+  },
+  "readerTo": {
+    "message": "A"
+  },
+  "readerTranslate": {
+    "message": "Traducir"
+  },
+  "readerLoading": {
+    "message": "Leyendo el PDF…"
+  },
+  "readerPage": {
+    "message": "Página $1"
+  },
+  "readerReady": {
+    "message": "$1 páginas, $2 párrafos. Elige los idiomas y pulsa Traducir."
+  },
+  "readerTranslating": {
+    "message": "Traduciendo… $1 de $2 párrafos"
+  },
+  "readerDone": {
+    "message": "$1 párrafos traducidos."
+  },
+  "readerOpenFailed": {
+    "message": "No se pudo abrir este PDF: $1"
+  },
+  "readerNoText": {
+    "message": "Este PDF no tiene texto que Glossa pueda leer. Las páginas escaneadas necesitan OCR primero."
+  },
+  "readerSameLanguage": {
+    "message": "Este PDF ya está en $1."
+  },
+  "readerPickSource": {
+    "message": "Glossa no ha podido saber en qué idioma está este PDF. Elígelo en «De»."
+  },
+  "readerNoFile": {
+    "message": "No hay ningún PDF que abrir. Abre un PDF en una pestaña y usa allí la ventana de Glossa."
+  },
+  "popupOpenPdf": {
+    "message": "Abrir en el lector de PDF"
+  },
+  "popupPdfHint": {
+    "message": "Esto es un PDF. Glossa lo traduce en su propio lector, junto a esta pestaña."
+  },
+  "popupPdfNoAccess": {
+    "message": "Glossa no tiene permiso para leer archivos de $1, así que no puede abrir este PDF."
+  },
   "popupNoTab": {
     "message": "No hay ninguna pestaña activa."
   },

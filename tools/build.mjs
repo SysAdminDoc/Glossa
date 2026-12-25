@@ -54,7 +54,8 @@ const bundles = [
   { entry: "src/engine/bergamot.worker.ts", out: "bergamot-worker.js" },
   { entry: "src/engine/offscreen.ts", out: "offscreen.js" },
   { entry: "src/popup/popup.ts", out: "popup.js" },
-  { entry: "src/options/options.ts", out: "options.js" }
+  { entry: "src/options/options.ts", out: "options.js" },
+  { entry: "src/reader/reader.ts", out: "reader.js" }
 ];
 
 const copies = [
@@ -64,10 +65,20 @@ const copies = [
   ["src/popup/popup.css", "popup.css"],
   ["src/options/options.html", "options.html"],
   ["src/options/options.css", "options.css"],
+  ["src/reader/reader.html", "reader.html"],
+  ["src/reader/reader.css", "reader.css"],
   ["vendor/bergamot/bergamot-translator.js", "bergamot-translator.js"],
   [`vendor/bergamot/${lock.decompressed.filename}`, "bergamot-translator.wasm"],
   ["vendor/bergamot/LICENSE", "LICENSE.bergamot.txt"],
+  // The PDF reader's text extraction. pdf.js's own worker ships as Mozilla publishes it, and the
+  // packed CMaps let it read the text of CJK PDFs whose fonts map glyphs through them.
+  ["node_modules/pdfjs-dist/build/pdf.worker.min.mjs", "pdfjs/pdf.worker.min.mjs"],
+  ["node_modules/pdfjs-dist/LICENSE", "LICENSE.pdfjs.txt"],
+  ["NOTICE", "NOTICE.txt"],
 ];
+for (const name of await readdir(path.join(root, "node_modules", "pdfjs-dist", "cmaps"))) {
+  if (name.endsWith(".bcmap")) copies.push([`node_modules/pdfjs-dist/cmaps/${name}`, `pdfjs/cmaps/${name}`]);
+}
 
 // Every language the interface exists in. English is the fallback for a key a locale is missing,
 // so a new key only has to be added to English to be safe, but the check below makes sure a key the
@@ -90,6 +101,8 @@ const sources = [
   "src/shared/settings.ts",
   "src/shared/quality.ts",
   "src/shared/i18n.ts",
+  "src/reader/reader.ts",
+  "src/reader/reader.html",
   "src/extension/manifest.chrome.json",
   "src/extension/manifest.firefox.json"
 ];

@@ -164,6 +164,60 @@
   "popupTranslatedBlocksLibre": {
     "message": "已通过你在 $2 的服务器翻译 $1 个文本块。"
   },
+  "readerTitle": {
+    "message": "Glossa PDF 阅读器"
+  },
+  "readerOriginal": {
+    "message": "打开原文件"
+  },
+  "readerFrom": {
+    "message": "从"
+  },
+  "readerTo": {
+    "message": "到"
+  },
+  "readerTranslate": {
+    "message": "翻译"
+  },
+  "readerLoading": {
+    "message": "正在读取 PDF…"
+  },
+  "readerPage": {
+    "message": "第 $1 页"
+  },
+  "readerReady": {
+    "message": "共 $1 页，$2 个段落。选择语言后点击“翻译”。"
+  },
+  "readerTranslating": {
+    "message": "正在翻译… 已完成 $1/$2 个段落"
+  },
+  "readerDone": {
+    "message": "已翻译 $1 个段落。"
+  },
+  "readerOpenFailed": {
+    "message": "无法打开此 PDF：$1"
+  },
+  "readerNoText": {
+    "message": "此 PDF 没有 Glossa 能读取的文字。扫描的页面需要先进行 OCR。"
+  },
+  "readerSameLanguage": {
+    "message": "此 PDF 已经是 $1。"
+  },
+  "readerPickSource": {
+    "message": "Glossa 无法判断此 PDF 的语言。请在“从”中选择。"
+  },
+  "readerNoFile": {
+    "message": "没有可打开的 PDF。请在标签页中打开 PDF，然后在那里使用 Glossa 弹窗。"
+  },
+  "popupOpenPdf": {
+    "message": "在 PDF 阅读器中打开"
+  },
+  "popupPdfHint": {
+    "message": "这是一个 PDF。Glossa 会在此标签页旁边的专用阅读器中翻译它。"
+  },
+  "popupPdfNoAccess": {
+    "message": "Glossa 未获准读取 $1 的文件，因此无法打开此 PDF。"
+  },
   "popupNoTab": {
     "message": "没有活动标签页。"
   },

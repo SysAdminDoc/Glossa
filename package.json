@@ -39,7 +39,8 @@
     "release:publish": "node tools/release.mjs --publish"
   },
   "dependencies": {
-    "fzstd": "0.1.1"
+    "fzstd": "0.1.1",
+    "pdfjs-dist": "6.5.438"
   },
   "devDependencies": {
     "@types/chrome": "0.2.9",

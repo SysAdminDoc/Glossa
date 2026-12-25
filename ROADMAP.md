@@ -4,10 +4,6 @@ Open work only. Items come from the 2026-09-10 research pass (see RESEARCH.md) a
 
 ## P3
 
-- [ ] G-16 — PDF translation in the browser's viewer
-  Why: repeatedly requested, poorly served. Needs a text-layer approach rather than DOM replacement.
-  Complexity: XL
-
 - [ ] G-17 — Firefox for Android
   Research note 2026-09-10: needs `browser_specific_settings.gecko_android` (Firefox Android 113+) or the listing is desktop-only; `background.scripts` is correct because background service workers are unsupported there; WASM SIMD exists on arm64 only (Firefox 90, Bugzilla 1625130), never arm32, so armeabi-v7a devices must get a readable "unsupported CPU" error (G-28); the catalog's Android-gated `base-memory` records (G-25) are the ones Firefox Android uses; `data_collection_permissions` needs Firefox Android 142.
   Why: as of 2026-09-10 nothing offline works on mobile. Firefox Android supports MV3 extensions and the engine needs SIMD, which recent phones have.
@@ -66,5 +62,4 @@ Added 2026-12-24 from the research pass in RESEARCH.md. Ids continue from G-59.
 
 ### Notes on existing items
 
-- G-16: read-frog v1.64.0 (2026-12-01) put an "Open in Read Frog" button over Chrome's and Edge's PDF viewer, a smaller first step than translating inside the viewer. kiss-translator v2.2.0 (2026-11-09) translates PDF and EPUB files.
 - G-17: read-frog #1169 (Firefox for Android support) has 6 thumbs-up and 23 comments, and TranslateLocally for the Browser has had the same request open since 2022 (#63).

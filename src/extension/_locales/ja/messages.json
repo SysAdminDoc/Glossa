@@ -164,6 +164,60 @@
   "popupTranslatedBlocksLibre": {
     "message": "$2 のサーバーで $1 ブロックを翻訳しました。"
   },
+  "readerTitle": {
+    "message": "Glossa PDF リーダー"
+  },
+  "readerOriginal": {
+    "message": "元のファイルを開く"
+  },
+  "readerFrom": {
+    "message": "翻訳元"
+  },
+  "readerTo": {
+    "message": "翻訳先"
+  },
+  "readerTranslate": {
+    "message": "翻訳"
+  },
+  "readerLoading": {
+    "message": "PDF を読み込んでいます…"
+  },
+  "readerPage": {
+    "message": "$1 ページ"
+  },
+  "readerReady": {
+    "message": "$1 ページ、$2 段落。言語を選んで「翻訳」を押してください。"
+  },
+  "readerTranslating": {
+    "message": "翻訳中… $2 段落中 $1 段落"
+  },
+  "readerDone": {
+    "message": "$1 段落を翻訳しました。"
+  },
+  "readerOpenFailed": {
+    "message": "この PDF を開けませんでした: $1"
+  },
+  "readerNoText": {
+    "message": "この PDF には Glossa が読めるテキストがありません。スキャンしたページは先に OCR が必要です。"
+  },
+  "readerSameLanguage": {
+    "message": "この PDF はすでに $1 です。"
+  },
+  "readerPickSource": {
+    "message": "この PDF の言語を判別できませんでした。「翻訳元」で選んでください。"
+  },
+  "readerNoFile": {
+    "message": "開く PDF がありません。タブで PDF を開き、そこで Glossa のポップアップを使ってください。"
+  },
+  "popupOpenPdf": {
+    "message": "PDF リーダーで開く"
+  },
+  "popupPdfHint": {
+    "message": "これは PDF です。Glossa はこのタブの隣に開く専用リーダーで翻訳します。"
+  },
+  "popupPdfNoAccess": {
+    "message": "$1 のファイルを読む許可がないため、この PDF を開けません。"
+  },
   "popupNoTab": {
     "message": "アクティブなタブがありません。"
   },

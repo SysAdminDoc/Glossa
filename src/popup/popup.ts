@@ -60,6 +60,19 @@ let mirrorUrl = "";
 // the popup says so in place of "runs on this device", and no model download or Mozilla permission
 // applies.
 let libreHost: string | null = null;
+// The address of the PDF this tab shows. No extension can work inside either browser's PDF
+// viewer, so the action becomes "open it in Glossa's reader" instead.
+let pdfUrl: string | null = null;
+
+function pdfAddress(url: string | null): string | null {
+  if (!url) return null;
+  try {
+    const parsed = new URL(url);
+    return /^(https?|file):$/.test(parsed.protocol) && /\.pdf$/i.test(parsed.pathname) ? parsed.href : null;
+  } catch {
+    return null;
+  }
+}
 
 // Set once the engine reports it cannot run here. Nothing else may write over that: a status line
 // saying "model ready" under a button saying "not supported on this computer" is a contradiction,
@@ -177,7 +190,12 @@ function render(): void {
   reportButton.hidden = !(page?.injected && (page.translated || page.lastError || page.notice));
 
   // Chrome's own packs do not come from Mozilla's hosts, so their permission does not matter then.
-  grantRow.hidden = modelHostsGranted || chromeEngine || libreHost !== null;
+  grantRow.hidden = modelHostsGranted || chromeEngine || libreHost !== null || pdfUrl !== null;
+  if (pdfUrl) {
+    actionButton.textContent = t("popupOpenPdf");
+    actionButton.disabled = false;
+    return;
+  }
   // Showing the original needs no engine, no permission and no model, so nothing below may take
   // that button away from a translated page.
   if (page?.translated) {
@@ -282,7 +300,7 @@ async function refreshRoute(): Promise<void> {
   }
   const source = sourceSelect.value || page?.detectedLanguage || null;
   const target = targetSelect.value;
-  if (!source || !target || source === target) {
+  if (pdfUrl || !source || !target || source === target) {
     route = null;
     renderQuality();
     render();
@@ -328,6 +346,14 @@ async function loadPage(): Promise<void> {
   blocked = response.blocked;
   if (blocked) setStatus(blocked, "warn");
   pageHost = hostOf(response.page.url);
+  pdfUrl = pdfAddress(response.page.url);
+  if (pdfUrl) {
+    page = null;
+    route = null;
+    setStatus(t("popupPdfHint"));
+    render();
+    return;
+  }
   if (response.page.injected) {
     page = response.page;
     route = response.route;
@@ -422,6 +448,31 @@ async function resumeProgress(): Promise<void> {
 function showDownload(key: string, loadedBytes: number, totalBytes: number): void {
   const fraction = totalBytes > 0 ? loadedBytes / totalBytes : null;
   showProgress(fraction, t("popupDownloading", key, formatBytes(loadedBytes), formatBytes(totalBytes)));
+}
+
+// The reader fetches the file itself, which needs that site's permission. It is asked for first
+// thing in the click, the only place both browsers allow the request; a file on this computer
+// has no permission to ask for, and the reader says so if the browser keeps it out.
+function openPdfReader(url: string): void {
+  const parsed = new URL(url);
+  const granted = parsed.protocol === "file:"
+    ? Promise.resolve(true)
+    : api.permissions.request({ origins: [`${parsed.protocol}//${parsed.hostname}/*`] });
+  granted.then(
+    async (allowed) => {
+      if (!allowed) {
+        setStatus(t("popupPdfNoAccess", parsed.host), "error");
+        return;
+      }
+      const tab = tabId === null ? null : await api.tabs.get(tabId);
+      await api.tabs.create({
+        url: `${api.runtime.getURL("reader.html")}?file=${encodeURIComponent(url)}`,
+        ...(tab ? { index: tab.index + 1, windowId: tab.windowId } : {})
+      });
+      window.close();
+    },
+    (error: unknown) => setStatus(error instanceof Error ? error.message : String(error), "error")
+  );
 }
 
 async function onAction(): Promise<void> {
@@ -660,7 +711,10 @@ async function init(): Promise<void> {
     );
   });
 
-  actionButton.addEventListener("click", () => void onAction());
+  actionButton.addEventListener("click", () => {
+    if (pdfUrl) openPdfReader(pdfUrl);
+    else void onAction();
+  });
   $("open-options").addEventListener("click", (event) => {
     event.preventDefault();
     void api.runtime.openOptionsPage();

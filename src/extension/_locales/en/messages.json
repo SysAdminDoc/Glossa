@@ -219,6 +219,78 @@
     "message": "Translated $1 blocks with your server at $2.",
     "description": "Status line after translating through the user's LibreTranslate server; $1 is a number of blocks, $2 the server host"
   },
+  "readerTitle": {
+    "message": "Glossa PDF reader",
+    "description": "Title of Glossa's PDF reader page"
+  },
+  "readerOriginal": {
+    "message": "Open the original",
+    "description": "Link in the PDF reader that opens the original file"
+  },
+  "readerFrom": {
+    "message": "From",
+    "description": "Label of the PDF reader's source language list"
+  },
+  "readerTo": {
+    "message": "To",
+    "description": "Label of the PDF reader's target language list"
+  },
+  "readerTranslate": {
+    "message": "Translate",
+    "description": "PDF reader button that translates the document"
+  },
+  "readerLoading": {
+    "message": "Reading the PDF…",
+    "description": "PDF reader status while the file is read"
+  },
+  "readerPage": {
+    "message": "Page $1",
+    "description": "Heading above each page in the PDF reader; $1 is the page number"
+  },
+  "readerReady": {
+    "message": "$1 pages, $2 paragraphs. Pick the languages and click Translate.",
+    "description": "PDF reader status once the text is read; $1 is the page count, $2 the paragraph count"
+  },
+  "readerTranslating": {
+    "message": "Translating… $1 of $2 paragraphs",
+    "description": "PDF reader progress; $1 paragraphs done out of $2"
+  },
+  "readerDone": {
+    "message": "Translated $1 paragraphs.",
+    "description": "PDF reader status when done; $1 is the number of paragraphs translated"
+  },
+  "readerOpenFailed": {
+    "message": "Couldn't open this PDF: $1",
+    "description": "PDF reader error when the file cannot be opened; $1 is the reason"
+  },
+  "readerNoText": {
+    "message": "This PDF has no text Glossa can read, so there's nothing to translate. Scanned pages need OCR first.",
+    "description": "PDF reader notice for a PDF without a text layer"
+  },
+  "readerSameLanguage": {
+    "message": "This PDF is already in $1.",
+    "description": "PDF reader notice when source and target are the same; $1 is a language name"
+  },
+  "readerPickSource": {
+    "message": "Glossa couldn't tell what language this PDF is in. Pick it under From.",
+    "description": "PDF reader notice when the language could not be detected"
+  },
+  "readerNoFile": {
+    "message": "No PDF to open. Open a PDF in a tab and use Glossa's popup there.",
+    "description": "PDF reader error when it was opened without a usable file address"
+  },
+  "popupOpenPdf": {
+    "message": "Open in the PDF reader",
+    "description": "Popup main button on a PDF tab; opens Glossa's PDF reader"
+  },
+  "popupPdfHint": {
+    "message": "This is a PDF. Glossa translates it in its own reader, next to this tab.",
+    "description": "Popup status on a PDF tab"
+  },
+  "popupPdfNoAccess": {
+    "message": "Glossa wasn't allowed to read files from $1, so it can't open this PDF.",
+    "description": "Popup error when the permission to read the PDF's site was refused; $1 is the host"
+  },
   "popupNoTab": {
     "message": "No active tab.",
     "description": "Status line when the popup cannot find a tab to act on"

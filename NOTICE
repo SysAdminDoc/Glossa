@@ -1,0 +1,18 @@
+Glossa
+Copyright (c) SysAdminDoc. Released under the MIT License (see LICENSE).
+
+This product includes software developed by others:
+
+Bergamot translation engine and language models
+  https://github.com/mozilla/translations
+  Mozilla Public License 2.0. Ships as bergamot-translator.js and
+  bergamot-translator.wasm, license text in LICENSE.bergamot.txt.
+  Grew out of the EU-funded Bergamot project at the University of
+  Edinburgh and partners.
+
+pdf.js
+  https://github.com/mozilla/pdf.js
+  Copyright Mozilla Foundation and pdf.js contributors.
+  Apache License 2.0. Bundled into reader.js and shipped unmodified as
+  pdfjs/pdf.worker.min.mjs and pdfjs/cmaps/, license text in
+  LICENSE.pdfjs.txt.

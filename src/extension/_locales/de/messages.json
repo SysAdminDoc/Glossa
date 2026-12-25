@@ -164,6 +164,60 @@
   "popupTranslatedBlocksLibre": {
     "message": "$1 Blöcke mit deinem Server unter $2 übersetzt."
   },
+  "readerTitle": {
+    "message": "Glossa-PDF-Leser"
+  },
+  "readerOriginal": {
+    "message": "Original öffnen"
+  },
+  "readerFrom": {
+    "message": "Von"
+  },
+  "readerTo": {
+    "message": "Nach"
+  },
+  "readerTranslate": {
+    "message": "Übersetzen"
+  },
+  "readerLoading": {
+    "message": "PDF wird gelesen…"
+  },
+  "readerPage": {
+    "message": "Seite $1"
+  },
+  "readerReady": {
+    "message": "$1 Seiten, $2 Absätze. Wähle die Sprachen und klicke auf Übersetzen."
+  },
+  "readerTranslating": {
+    "message": "Übersetze… $1 von $2 Absätzen"
+  },
+  "readerDone": {
+    "message": "$1 Absätze übersetzt."
+  },
+  "readerOpenFailed": {
+    "message": "Dieses PDF konnte nicht geöffnet werden: $1"
+  },
+  "readerNoText": {
+    "message": "Dieses PDF enthält keinen Text, den Glossa lesen kann. Gescannte Seiten brauchen zuerst eine Texterkennung."
+  },
+  "readerSameLanguage": {
+    "message": "Dieses PDF ist schon auf $1."
+  },
+  "readerPickSource": {
+    "message": "Glossa konnte die Sprache dieses PDFs nicht erkennen. Wähle sie unter „Von“."
+  },
+  "readerNoFile": {
+    "message": "Kein PDF zum Öffnen. Öffne ein PDF in einem Tab und nutze dort das Glossa-Fenster."
+  },
+  "popupOpenPdf": {
+    "message": "Im PDF-Leser öffnen"
+  },
+  "popupPdfHint": {
+    "message": "Das ist ein PDF. Glossa übersetzt es in seinem eigenen Leser neben diesem Tab."
+  },
+  "popupPdfNoAccess": {
+    "message": "Glossa durfte keine Dateien von $1 lesen und kann dieses PDF daher nicht öffnen."
+  },
   "popupNoTab": {
     "message": "Kein aktiver Tab."
   },

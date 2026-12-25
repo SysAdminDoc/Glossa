@@ -52,6 +52,7 @@ Glossa has no cloud engine in its code at all, so there's nothing to opt out of.
 - Handles a page written in more than one language. A quoted paragraph that declares its own `lang` is translated with that language's model, or left alone if you do not have it. Long paragraphs that declare nothing get their language checked one by one, so English posts on a Spanish forum don't go through the Spanish model.
 - Restores the original page without a reload.
 - Copies a translation report from the popup when something comes out wrong. It holds the last 20 blocks as they went to the engine and as they came back, plus your browser and setup, ready to paste into an issue. It goes nowhere unless you paste it.
+- Translates PDFs in its own reader. No extension can get inside the browser's PDF viewer, so on a PDF tab the popup offers to open the file in Glossa's reader instead. It pulls the text out with pdf.js, puts the lines back into paragraphs and shows each translation under its paragraph. Scanned PDFs with no text layer need OCR first, and a PDF saved on your computer only opens if the browser lets Glossa read local files.
 - Translates a selection from the context menu, and translates what you have typed into a text box from the same menu.
 - Per-site rules. Turn Glossa off for a host and it will not even look at its pages. List the languages you read and those pages are never offered.
 - Languages to always translate. Add one on the options page and a page in it is translated as it loads, on any site you haven't turned Glossa off for. It only acts when it's sure of the language.
@@ -185,8 +186,8 @@ Pull requests are welcome. Keep each one to a single change and run `npm run ver
 
 ## Licenses
 
-Glossa is MIT. The Bergamot engine (`bergamot-translator.js` and `bergamot-translator.wasm`) and the language models are Mozilla Public License 2.0, and the license text ships in every build as `LICENSE.bergamot.txt`. See [vendor/bergamot/README.md](vendor/bergamot/README.md) for how the engine is pinned and updated.
+Glossa is MIT. The Bergamot engine (`bergamot-translator.js` and `bergamot-translator.wasm`) and the language models are Mozilla Public License 2.0, and the license text ships in every build as `LICENSE.bergamot.txt`. See [vendor/bergamot/README.md](vendor/bergamot/README.md) for how the engine is pinned and updated. The PDF reader uses Mozilla's [pdf.js](https://github.com/mozilla/pdf.js) (Apache License 2.0), whose license ships as `LICENSE.pdfjs.txt` next to its worker and CMap files.
 
 ## Acknowledgements
 
-The engine and models come from Mozilla's [translations](https://github.com/mozilla/translations) project, which grew out of the EU-funded Bergamot project at the University of Edinburgh and partners. Glossa would not exist without that work.
+The engine and models come from Mozilla's [translations](https://github.com/mozilla/translations) project, which grew out of the EU-funded Bergamot project at the University of Edinburgh and partners. Glossa would not exist without that work. Reading PDFs is pdf.js's work, by Mozilla and its contributors.
