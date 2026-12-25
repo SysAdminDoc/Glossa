@@ -93,6 +93,39 @@ test("prose that shares a tag with part of an address still reaches the engine",
   assert.match(visible(inLink.html), /nuestro catálogo completo en/, `the link text was hidden: "${visible(inLink.html)}"`);
 });
 
+test("an address that ends inside a tag holding prose is held up to the tag's edge and the tag comes back whole", () => {
+  const probes = [
+    {
+      html: `<p id="p">Visita https://ejemplo.<b id="b">es y disfruta de nuestra tienda en línea</b> hoy mismo.</p>`,
+      sent: "Visita  y disfruta de nuestra tienda en línea hoy mismo.",
+      words: { Visita: "Visit", "y disfruta de nuestra tienda en línea": "and enjoy our online store", "hoy mismo.": "today." },
+      shown: "Visit https://ejemplo.es and enjoy our online store today.",
+      tag: "b",
+    },
+    {
+      html: `<p id="p">Consulta <a id="b" href="/x">nuestro catálogo completo en https://ejemplo.</a>es antes de venir.</p>`,
+      sent: "Consulta nuestro catálogo completo en  antes de venir.",
+      words: { Consulta: "See", "nuestro catálogo completo en": "our full catalog at", "antes de venir.": "before you come." },
+      shown: "See our full catalog at https://ejemplo.es before you come.",
+      tag: "a",
+    },
+  ];
+  for (const probe of probes) {
+    for (const mode of [replace, bilingual]) {
+      const unit = unitOf(probe.html);
+      assert.equal(visible(unit.html), probe.sent, `${mode.displayMode}: the engine was sent the wrong text`);
+      assert.equal(unit.holds.length, 1, `the address was held in ${unit.holds.length} pieces`);
+      const renderer = new Renderer();
+      renderer.apply(unit, engine(unit.html, probe.words), mode);
+      const shown = mode === replace ? byId("p") : window.document.querySelector("glossa-translation");
+      assert.equal(shown?.textContent, probe.shown, `${mode.displayMode}: the translation came back wrong`);
+      assert.equal(window.document.querySelectorAll("#b").length, 1, `${mode.displayMode}: the page's id was doubled or lost`);
+      renderer.restoreAll();
+      assert.equal(byId("p").outerHTML, probe.html,`${mode.displayMode}: show original did not give the page its tag back whole`);
+    }
+  }
+});
+
 test("a split run the engine repeats does not repeat the page's ids", () => {
   const unit = unitOf(`<p id="p">Visita https://ejemplo.<b id="tail">es/catalogo</b> antes de venir a la biblioteca.</p>`);
   const placeholder = unit.html.match(PLACEHOLDER)?.[0] ?? "";

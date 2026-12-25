@@ -21,6 +21,7 @@ All notable changes to Glossa are recorded here. Dates are ISO (YYYY-MM-DD).
 - Language names now follow the interface language. A Spanish or German interface lists "Alemán" or "Japanisch" instead of the English names, while an English interface keeps the names it always had.
 
 ### Fixed
+- A web address that ends inside bold text or a link that also holds other words (`https://example.<b>com and our store</b>`) now stays whole. Before, only its start was kept as is and the end went to the engine with the prose, which could turn it into a translated word. Now the tag is split at the end of the address, so the words beside it still get translated, and "Show original" puts the page's tag back exactly as it was.
 - With Chrome's built-in translator, a paragraph Chrome turns down as too long is now cut at sentence ends and translated in parts, instead of being left in the original language. The "too long" notice is kept for a single sentence Chrome won't take.
 - Filipino and Uyghur show up by name everywhere languages are listed. Mozilla added both in October, but Glossa showed their bare codes and left them out of the settings lists. Uyghur translations now run right to left, and a page tagged `fil` is recognized as Filipino.
 - HTML comments in a paragraph, like the notes Wikipedia editors leave beside citations, no longer go to the engine. It had to carry them around the words it was reordering, which could knock nearby links and formatting out of place. The page keeps its comments, and "Show original" puts them back where they were.

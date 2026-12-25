@@ -657,19 +657,26 @@ function protectRunsAcrossTags(clone: Element, holds: Hold[], glossary: Glossary
       while (current.parentNode && current.parentNode !== common) current = current.parentNode;
       return current;
     };
-    const firstChild = childOf(startNode);
-    const lastChild = childOf(endNode);
+    // A protected element or a line break inside the run counts differently in the joined text than
+    // in the page's, so such a run is left to the per-node pass. This also keeps a placeholder from
+    // ever landing inside a hold: its text is a boundary no match crosses.
+    const range = doc.createRange();
+    range.setStart(startNode, 0);
+    range.setEnd(endNode, endNode.data.length);
+    if (range.toString() !== flat.slice(start, end)) continue;
+    // When the element at either end also holds other words (`https://ejemplo.<b>es y disfruta de
+    // la tienda</b>`, or a link whose text ends in half an address), it is split at the run's edge
+    // the way Range.extractContents splits it: a shallow copy takes the other words, so they still
+    // reach the engine as prose, and only the matched part is held. Both halves keep the element's
+    // number, so replace mode puts the page's own element on the first of them and a plain copy on
+    // the other, and "show original" gives the page its element back whole.
+    const firstChild = splitBefore(childOf(startNode), startNode);
+    const lastChild = splitAfter(childOf(endNode), endNode);
     const held: Node[] = [];
     for (let node: Node | null = firstChild; node; node = node.nextSibling) {
       held.push(node);
       if (node === lastChild) break;
     }
-    // Only a run whose nodes carry exactly the matched text is held. When the element at either end
-    // also holds other words (`https://ejemplo.<b>es y disfruta de la tienda</b>`, or a link whose
-    // text ends in half an address), holding it whole would hide that prose from the engine, so the
-    // run is left to the per-node pass, which protects the part inside one text node. This also
-    // keeps a placeholder from ever landing inside a hold: its text is a boundary no match crosses.
-    if (held.map((node) => node.textContent ?? "").join("") !== flat.slice(start, end)) continue;
     const before = firstChild.previousSibling?.textContent ?? "";
     const after = lastChild.nextSibling?.textContent ?? "";
     const placeholder = doc.createElement("var");
@@ -685,6 +692,44 @@ function protectRunsAcrossTags(clone: Element, holds: Hold[], glossary: Glossary
     if (replacement !== null) replaced++;
   }
   return replaced;
+}
+
+// Splits `top`, an element holding `node`, just before `node`: each element on the way down keeps
+// what comes before, and a shallow copy of it, placed right after it, takes `node` and the rest.
+// Returns what holds `node` at `top`'s level, which is `top` itself when nothing came before it.
+function splitBefore(top: Node, node: Node): Node {
+  for (let moving = node; moving !== top; ) {
+    const parent = moving.parentNode as Element;
+    let next: Node = parent;
+    if (moving.previousSibling) {
+      const copy = parent.cloneNode(false) as Element;
+      const rest: Node[] = [];
+      for (let sibling: Node | null = moving; sibling; sibling = sibling.nextSibling) rest.push(sibling);
+      copy.append(...rest);
+      parent.after(copy);
+      next = copy;
+    }
+    if (parent === top) return next;
+    moving = next;
+  }
+  return top;
+}
+
+// The mirror of splitBefore: `top` keeps `node` and what comes before it, and shallow copies placed
+// after it take the rest.
+function splitAfter(top: Node, node: Node): Node {
+  for (let moving = node; moving !== top; ) {
+    const parent = moving.parentNode as Element;
+    if (moving.nextSibling) {
+      const copy = parent.cloneNode(false) as Element;
+      const rest: Node[] = [];
+      for (let sibling: Node | null = moving.nextSibling; sibling; sibling = sibling.nextSibling) rest.push(sibling);
+      copy.append(...rest);
+      parent.after(copy);
+    }
+    moving = parent;
+  }
+  return top;
 }
 
 // The text node holding a position of the joined text. An end position belongs to the node it
