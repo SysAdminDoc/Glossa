@@ -60,15 +60,6 @@ Added 2026-12-24 from the research pass in RESEARCH.md. Ids continue from G-59.
 
 ### P3
 
-- [ ] P3 — G-67 — Chrome engine: split a block that exceeds Chrome's input quota
-  Why: a block longer than Chrome's per-call quota comes back untranslated with a "too long" notice: `describeFailure` in src/engine/chrome-translator.ts maps `QuotaExceededError` to `CHROME_TOO_LONG`. So the long paragraphs a reader most wants translated are the ones left in the source language. Chrome's documentation says to call `measureInputUsage()` first and split long input.
-  Evidence: Chrome Translator API documentation (updated 2026-12-02); `translate` in chrome-translator.ts (`Promise.allSettled`, with the first failure becoming the notice); src/shared/translator.d.ts declares no `measureInputUsage`.
-  Touches: src/engine/chrome-translator.ts (measure, split at sentence ends that fall outside inline elements, translate the parts, join them), src/shared/translator.d.ts, tests/chrome-engine.test.ts.
-  Acceptance:
-  - With a stubbed Translator whose quota is 200 units, a 600-unit block with inline tags comes back fully translated as one fragment with its tags intact.
-  - The "too long" notice appears only for a single sentence that is itself over the quota.
-  Complexity: M
-
 - [ ] P3 — G-68 — Copy a translation report
   Why: diagnosing #5 took the reporter a DevTools breakpoint in the content script to compare what was sent with what came back. A control that copies that comparison lets any reader attach the evidence to an issue. It keeps the "nothing leaves the device" promise, because the reader pastes it themselves.
   Evidence: #5 ("I placed a breakpoint just before `controller.renderer.apply(...)`"). A grep of src for `clipboard`, `diagnos`, `copy report` and `bug report` found no such surface (2026-12-24).

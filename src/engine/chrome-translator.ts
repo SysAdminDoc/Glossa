@@ -88,10 +88,91 @@ async function stillOffered(api: TranslatorConstructor, languages: { sourceLangu
   }
 }
 
+function isQuotaError(error: unknown): boolean {
+  return (error as { name?: unknown } | null)?.name === "QuotaExceededError";
+}
+
 function describeFailure(error: unknown): Error {
-  const name = (error as { name?: unknown } | null)?.name;
-  if (name === "QuotaExceededError") return new Error(CHROME_TOO_LONG);
+  if (isQuotaError(error)) return new Error(CHROME_TOO_LONG);
   return error instanceof Error ? error : new Error(String(error));
+}
+
+// Where a long block may be cut: after a sentence end that sits outside every inline element, so
+// each part carries whole tags and the renderer still finds every id. Western marks need the space
+// after them ("3.14" and "e.g.x" stay whole); CJK, Arabic and Devanagari marks do not. Quotes and
+// brackets that close the sentence stay with it.
+const SENTENCE_END = /[.!?\u2026\u3002\uff01\uff1f\u061f\u0964]/;
+const SPACELESS_END = /[\u3002\uff01\uff1f\u061f\u0964]/;
+const CLOSERS = "\"')]}\u00bb\u201d\u2019\u300d\u300f\uff09";
+const VOID_TAG = /^<(?:area|br|col|embed|hr|img|input|source|track|wbr)\b/i;
+
+export function splitSentences(html: string): string[] {
+  const parts: string[] = [];
+  let depth = 0;
+  let start = 0;
+  let index = 0;
+  while (index < html.length) {
+    const char = html[index] ?? "";
+    if (char === "<") {
+      const close = html.indexOf(">", index);
+      if (close < 0) break;
+      const tag = html.slice(index, close + 1);
+      if (tag.startsWith("</")) depth = Math.max(0, depth - 1);
+      else if (!tag.startsWith("<!") && !tag.endsWith("/>") && !VOID_TAG.test(tag)) depth++;
+      index = close + 1;
+      continue;
+    }
+    if (depth === 0 && SENTENCE_END.test(char)) {
+      let end = index + 1;
+      while (end < html.length && CLOSERS.includes(html[end] ?? "")) end++;
+      const spaced = /\s/.test(html[end] ?? "");
+      if (spaced || SPACELESS_END.test(char)) {
+        while (end < html.length && /\s/.test(html[end] ?? "")) end++;
+        if (end < html.length) {
+          parts.push(html.slice(start, end));
+          start = end;
+        }
+        index = end;
+        continue;
+      }
+    }
+    index++;
+  }
+  parts.push(html.slice(start));
+  return parts.filter((part) => part.length > 0);
+}
+
+// Chrome refuses input over its per-call quota with a QuotaExceededError, and its `inputQuota` is
+// null (Chrome 152), so the quota is found by asking. A refused run of sentences is cut in two by
+// length and each half asked again, so a block is cut only as often as the quota needs and each
+// part keeps as much context as fits. Only a single sentence over the quota is left untranslated.
+// `whole` marks the block as the page sent it, which goes to Chrome untouched.
+async function translateRun(translator: TranslatorInstance, run: string[], whole = false): Promise<string> {
+  const html = run.join("");
+  try {
+    return whole ? await translator.translate(html) : await translateTrimmed(translator, html);
+  } catch (error) {
+    if (!isQuotaError(error)) throw error;
+    const pieces = run.length > 1 ? run : splitSentences(html);
+    if (pieces.length < 2) throw error;
+    const total = html.length;
+    let middle = 1;
+    for (let length = pieces[0]?.length ?? 0; middle < pieces.length - 1 && length < total / 2; middle++) {
+      length += pieces[middle]?.length ?? 0;
+    }
+    const [head, tail] = await Promise.all([
+      translateRun(translator, pieces.slice(0, middle)),
+      translateRun(translator, pieces.slice(middle))
+    ]);
+    return head + tail;
+  }
+}
+
+// A part ends in the space that followed its sentence. Chrome drops it from the translation, so it
+// goes back on afterwards and the parts join the way the source sentences did.
+async function translateTrimmed(translator: TranslatorInstance, html: string): Promise<string> {
+  const body = html.trimEnd();
+  return (await translator.translate(body)) + html.slice(body.length);
 }
 
 function translatorApi(): TranslatorConstructor | null {
@@ -172,12 +253,13 @@ export class ChromeEngine {
     const translator = await this.translator(sourceLanguage, targetLanguage);
     // Each fragment is one block of HTML. Chrome keeps inline tags and their attributes in place,
     // including the ids the renderer uses to put text back into the page's own elements.
-    // A block Chrome refuses (too long for it, or a passing failure) must not take the page down
+    // A block over Chrome's quota is cut at sentence ends first (translateRun). One Chrome still
+    // refuses (a single sentence over the quota, or a passing failure) must not take the page down
     // with it, not even when it is the only block in its batch, which is how the scheduler sends a
     // long one. It comes back empty, the renderer leaves it in its own language, and the notice says
     // why while the rest of the page carries on.
     const settled = await Promise.allSettled(
-      fragments.map((fragment) => (fragment.trim() ? translator.translate(fragment) : Promise.resolve(fragment)))
+      fragments.map((fragment) => (fragment.trim() ? translateRun(translator, [fragment], true) : Promise.resolve(fragment)))
     );
     const failures = settled.flatMap((result) => (result.status === "rejected" ? [result.reason as unknown] : []));
     return {

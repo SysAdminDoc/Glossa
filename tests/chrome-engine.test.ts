@@ -40,6 +40,9 @@ let destroyed = 0;
 // Whether the document holds the user's click, which a message from the clicked popup brings to it.
 let clicked = false;
 Object.defineProperty(globalThis.navigator, "userActivation", { configurable: true, get: () => ({ isActive: clicked }) });
+// Chrome's per-call input quota, in characters here, and the inputs it accepted.
+let quota = Number.POSITIVE_INFINITY;
+const sent: string[] = [];
 // How long a create() without a click takes to be refused.
 let refusalDelayMs = 0;
 // Pack downloads a click started, which the test finishes or fails.
@@ -95,7 +98,8 @@ globals.Translator = {
       targetLanguage,
       inputQuota: null,
       translate: async (input: string) => {
-        if (input.includes("TOO LONG")) throw refusal("QuotaExceededError", "The input is too large.");
+        if (input.includes("TOO LONG") || input.length > quota) throw refusal("QuotaExceededError", "The input is too large.");
+        sent.push(input);
         if (input.includes("FLAKY")) throw refusal("UnknownError", "Other generic failures occurred.");
         return `EN[${input}]`;
       },
@@ -139,6 +143,8 @@ function reset(): void {
   destroyed = 0;
   clicked = false;
   refusalDelayMs = 0;
+  quota = Number.POSITIVE_INFINITY;
+  sent.length = 0;
   downloads.clear();
   broadcasts.length = 0;
 }
@@ -372,6 +378,43 @@ test("a block Chrome refuses on its own, the way a long one is sent, does not st
   assert.match(flaky.notice ?? "", /Other generic failures/);
   const clean = await request(["Merci"]);
   assert.equal(clean.notice, undefined, "a batch with nothing refused carried a notice");
+  await host.shutdown();
+});
+
+test("a block over Chrome's quota is cut at sentence ends outside its tags and comes back whole", async () => {
+  reset();
+  availability.set("fr->en", "available");
+  quota = 200;
+  const { host } = chromeHost();
+  const request = (fragments: string[]) =>
+    host.handle({ target: ENGINE_TARGET, engine: "chrome", type: "translate", sourceLanguage: "fr", targetLanguage: "en", fragments }) as Promise<{
+      fragments: string[];
+      notice?: string;
+    }>;
+  const block = [
+    'La réunion du conseil municipal a commencé avec <b id="g1">vingt minutes</b> de retard, ce qui a agacé tout le monde. ',
+    'Le maire a présenté <a id="g2" href="budget.html">le budget. Version finale.</a> pour l\'année prochaine sans aucune explication. ',
+    "Plusieurs habitants ont demandé pourquoi les travaux de la place centrale avaient pris autant de temps et coûté si cher ! ",
+    'Personne n\'a su répondre, et <i id="g3">la séance</i> s\'est terminée bien après minuit, dans une certaine confusion. ',
+    "Le prochain conseil aura lieu en mars, et les habitants espèrent obtenir enfin des réponses claires à leurs questions."
+  ].join("");
+  assert.ok(block.length > 3 * quota, `the block is only ${block.length} characters`);
+  const answer = await request([block]);
+  assert.equal(answer.notice, undefined);
+  assert.equal(answer.fragments[0]?.replace(/EN\[|\]/g, ""), block, "the parts did not join back into the block");
+  for (const part of sent) {
+    assert.ok(part.length <= quota);
+    for (const tag of ["b", "a", "i"]) {
+      assert.equal(part.split(`<${tag} `).length, part.split(`</${tag}>`).length, `a part cut through <${tag}>: ${part}`);
+    }
+  }
+
+  reset();
+  availability.set("fr->en", "available");
+  quota = 200;
+  const tooLong = await request([`${"Une phrase qui ne finit jamais ".repeat(8)}vraiment. Et une courte.`]);
+  assert.deepEqual(tooLong.fragments, [""]);
+  assert.equal(tooLong.notice, CHROME_TOO_LONG, "only a single sentence over the quota is too long");
   await host.shutdown();
 });
 
