@@ -101,7 +101,9 @@ function showTranslated(state: PageState): void {
 function showPageOutcome(): boolean {
   if (blocked || !page?.injected) return false;
   if (page.lastError) setStatus(page.lastError, "error");
-  else if (page.translated) showTranslated(page);
+  // Not while any frame is still translating: the count would be a part of the page's, shown as
+  // the whole.
+  else if (page.translated && !page.translating) showTranslated(page);
   else if (page.optedOut) setStatus(t("popupPageOptedOut"), "warn");
   else return false;
   return true;
@@ -197,8 +199,9 @@ function render(): void {
     return;
   }
   // Showing the original needs no engine, no permission and no model, so nothing below may take
-  // that button away from a translated page.
-  if (page?.translated) {
+  // that button away from a translated page. A tab whose frame has finished while the page around
+  // it is still being translated reads as both; it is still at work, and says so further down.
+  if (page?.translated && !page.translating) {
     actionButton.textContent = t("popupShowOriginal");
     actionButton.classList.add("secondary");
     actionButton.disabled = busy;
