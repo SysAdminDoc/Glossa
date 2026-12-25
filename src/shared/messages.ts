@@ -243,7 +243,10 @@ interface EngineEnvelope {
   idleMs?: number;
   // Which engine translates. "chrome" routes translate, route-status, ensure-route and models-list
   // to Chrome's built-in Translator, and none of those may reach Mozilla's hosts.
-  engine?: "bergamot" | "chrome";
+  // "libretranslate" routes the same requests to the user's own LibreTranslate server, named in
+  // `libre`, and nothing else is contacted for them.
+  engine?: "bergamot" | "chrome" | "libretranslate";
+  libre?: { url: string; apiKey: string };
   // The user's own model mirror. With it set, the catalog and every file come from there only.
   mirror?: string;
 }

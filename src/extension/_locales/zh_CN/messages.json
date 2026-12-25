@@ -122,6 +122,48 @@
   "popupReportFailed": {
     "message": "无法复制报告：$1"
   },
+  "optionsEngineLibre": {
+    "message": "你的 LibreTranslate 服务器"
+  },
+  "optionsLibreUrlLabel": {
+    "message": "LibreTranslate 服务器地址"
+  },
+  "optionsLibreKeyLabel": {
+    "message": "API 密钥（可选）"
+  },
+  "optionsLibreSave": {
+    "message": "使用此服务器"
+  },
+  "optionsLibreHint": {
+    "message": "页面文字会发送到此服务器进行翻译，因此只使用你自己运行或信任的服务器。除非服务器就在这台电脑上，否则地址必须使用 https。"
+  },
+  "optionsLibreInvalid": {
+    "message": "请输入 https:// 地址，或本机上的 http:// 地址。"
+  },
+  "optionsLibreNoAccess": {
+    "message": "Glossa 未获准访问 $1，因此不会使用该服务器。"
+  },
+  "optionsLibreFailed": {
+    "message": "无法使用 $1：$2"
+  },
+  "optionsLibreNotServer": {
+    "message": "它的响应不像 LibreTranslate 服务器"
+  },
+  "optionsLibreConnected": {
+    "message": "已连接到 $1，它提供 $2 种语言。"
+  },
+  "popupLibreNoPair": {
+    "message": "你在 $3 的服务器无法将 $1 翻译为 $2。"
+  },
+  "popupLibreReady": {
+    "message": "已就绪。页面文字将发送到你在 $1 的服务器。"
+  },
+  "popupPrivacyLibre": {
+    "message": "通过你在 $1 的服务器翻译。页面文字只会发送到那里。"
+  },
+  "popupTranslatedBlocksLibre": {
+    "message": "已通过你在 $2 的服务器翻译 $1 个文本块。"
+  },
   "popupNoTab": {
     "message": "没有活动标签页。"
   },
@@ -420,7 +462,7 @@
     "message": "Chrome 内置翻译"
   },
   "optionsEngineHint": {
-    "message": "两者都在本设备上运行。Chrome 的翻译器通过 Chrome 自带的更新程序从 Google 获取语言包，并需要 22 GB 可用磁盘空间。选中它时，翻译网页不会向 Mozilla 的服务器发送任何内容。"
+    "message": "Bergamot 和 Chrome 的翻译器都在本设备上运行。Chrome 的翻译器通过 Chrome 自带的更新程序从 Google 获取语言包，并需要 22 GB 可用磁盘空间。选中它时，翻译网页不会向 Mozilla 的服务器发送任何内容。"
   },
   "popupChromeDownloadAndTranslate": {
     "message": "下载语言包并翻译"

@@ -14,7 +14,7 @@ import type {
 } from "../shared/messages.ts";
 import { describeQuality } from "../shared/quality.ts";
 import { formatReport } from "../shared/report.ts";
-import { hostOf, loadSettings, saveSettings, type DisplayMode } from "../shared/settings.ts";
+import { activeEngine, hostOf, loadSettings, saveSettings, type DisplayMode } from "../shared/settings.ts";
 import { sendUi } from "../shared/ui-client.ts";
 
 const $ = <T extends HTMLElement>(id: string): T => {
@@ -56,6 +56,10 @@ let busy = false;
 let chromeEngine = false;
 // The user's own model mirror, when there is one. Downloads need that host and none of Mozilla's.
 let mirrorUrl = "";
+// The host of the user's LibreTranslate server while it is the engine. Page text goes there, so
+// the popup says so in place of "runs on this device", and no model download or Mozilla permission
+// applies.
+let libreHost: string | null = null;
 
 // Set once the engine reports it cannot run here. Nothing else may write over that: a status line
 // saying "model ready" under a button saying "not supported on this computer" is a contradiction,
@@ -72,7 +76,9 @@ function setStatus(text: string, tone: "" | "ok" | "warn" | "error" = "", lock =
 // A translated page, and the reason some blocks were left in their own language when the engine
 // gave one. That reason is a warning beside the count, not an error in place of it.
 function showTranslated(state: PageState): void {
-  const done = t("popupTranslatedBlocks", String(state.blocksDone));
+  const done = libreHost
+    ? t("popupTranslatedBlocksLibre", String(state.blocksDone), libreHost)
+    : t("popupTranslatedBlocks", String(state.blocksDone));
   if (state.notice) setStatus(`${done} ${state.notice}`, "warn");
   else setStatus(done, "ok");
 }
@@ -98,7 +104,8 @@ async function copyReport(): Promise<void> {
       {
         version: api.runtime.getManifest().version,
         browser: navigator.userAgent,
-        engine: chromeEngine ? "Chrome's built-in translator" : "Bergamot"
+        // The server's address stays out: the report is meant to be pasted in public.
+        engine: libreHost ? "LibreTranslate server" : chromeEngine ? "Chrome's built-in translator" : "Bergamot"
       },
       report
     );
@@ -170,7 +177,7 @@ function render(): void {
   reportButton.hidden = !(page?.injected && (page.translated || page.lastError || page.notice));
 
   // Chrome's own packs do not come from Mozilla's hosts, so their permission does not matter then.
-  grantRow.hidden = modelHostsGranted || chromeEngine;
+  grantRow.hidden = modelHostsGranted || chromeEngine || libreHost !== null;
   // Showing the original needs no engine, no permission and no model, so nothing below may take
   // that button away from a translated page.
   if (page?.translated) {
@@ -189,7 +196,7 @@ function render(): void {
     actionButton.disabled = true;
     return;
   }
-  if (!modelHostsGranted && !chromeEngine && !page?.translated) {
+  if (!modelHostsGranted && !chromeEngine && !libreHost && !page?.translated) {
     actionButton.textContent = t("popupGrantFirst");
     actionButton.disabled = true;
     return;
@@ -283,6 +290,13 @@ async function refreshRoute(): Promise<void> {
   }
   route = await sendUi<RouteStatus>({ type: "glossa:route-status", sourceLanguage: source, targetLanguage: target });
   renderQuality();
+  if (libreHost) {
+    if (route.catalogError) setStatus(route.catalogError, "error");
+    else if (route.hops === null) setStatus(t("popupLibreNoPair", languageName(source), languageName(target), libreHost), "warn");
+    else setStatus(t("popupLibreReady", libreHost), "ok");
+    render();
+    return;
+  }
   if (chromeEngine) {
     if (route.hops === null) {
       setStatus(t("popupChromeNoPair", languageName(source), languageName(target)), "warn");
@@ -542,6 +556,8 @@ async function init(): Promise<void> {
   setMode(settings.displayMode);
   chromeEngine = settings.engine === "chrome" && typeof self.Translator?.create === "function";
   mirrorUrl = settings.mirrorUrl;
+  libreHost = activeEngine(settings, false) === "libretranslate" ? new URL(settings.libreUrl).host : null;
+  if (libreHost) $("privacy-line").textContent = t("popupPrivacyLibre", libreHost);
   // The permission notice names the host that is missing, which with a mirror is the user's own.
   if (mirrorUrl) $("grant-text").textContent = t("popupGrantMirror", new URL(mirrorUrl).host);
 
@@ -555,7 +571,7 @@ async function init(): Promise<void> {
     // Chrome's engine covers its own set of languages, which the Mozilla catalog knows nothing about.
     if (models.targets.length > 0 && !chromeEngine) codes = Array.from(new Set([...models.sources, ...models.targets]));
     if (models.catalogError && models.targets.length === 0 && !chromeEngine) {
-      setStatus(t("popupCatalogUnavailable", models.catalogError ?? ""), "error");
+      setStatus(libreHost ? models.catalogError : t("popupCatalogUnavailable", models.catalogError ?? ""), "error");
     }
   } catch {
     // Fall back to the static list; the route check will surface the real error.

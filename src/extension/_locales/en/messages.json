@@ -163,6 +163,62 @@
     "message": "Couldn't copy the report: $1",
     "description": "Status line when Copy report could not write to the clipboard, $1 is the browser's error message"
   },
+  "optionsEngineLibre": {
+    "message": "Your LibreTranslate server",
+    "description": "Option in the translation engine list: a LibreTranslate server the user runs"
+  },
+  "optionsLibreUrlLabel": {
+    "message": "LibreTranslate server address",
+    "description": "Accessible name of the LibreTranslate server address field"
+  },
+  "optionsLibreKeyLabel": {
+    "message": "API key (optional)",
+    "description": "Placeholder and accessible name of the LibreTranslate API key field"
+  },
+  "optionsLibreSave": {
+    "message": "Use this server",
+    "description": "Button that checks and saves the LibreTranslate server"
+  },
+  "optionsLibreHint": {
+    "message": "Page text is sent to this server to be translated, so only use one you run or trust. The address needs https, unless the server runs on this computer.",
+    "description": "Hint under the LibreTranslate server fields"
+  },
+  "optionsLibreInvalid": {
+    "message": "Enter an https:// address, or an http:// one on this computer.",
+    "description": "Toast when the LibreTranslate address is not usable"
+  },
+  "optionsLibreNoAccess": {
+    "message": "Glossa was not allowed to reach $1, so the server is not in use.",
+    "description": "Toast when the permission for the LibreTranslate host was refused; $1 is its host name"
+  },
+  "optionsLibreFailed": {
+    "message": "Couldn't use $1: $2",
+    "description": "Toast when the LibreTranslate server did not answer its language list; $1 is the host, $2 the reason"
+  },
+  "optionsLibreNotServer": {
+    "message": "it didn't answer like a LibreTranslate server",
+    "description": "Reason shown in optionsLibreFailed when the address answered but not with LibreTranslate's language list"
+  },
+  "optionsLibreConnected": {
+    "message": "Connected to $1. It offers $2 languages.",
+    "description": "Toast after saving a LibreTranslate server; $1 is its host, $2 the number of languages it offers"
+  },
+  "popupLibreNoPair": {
+    "message": "Your server at $3 can't translate $1 to $2.",
+    "description": "Popup status when the LibreTranslate server lacks the pair; $1 and $2 are language names, $3 the server host"
+  },
+  "popupLibreReady": {
+    "message": "Ready. Page text goes to your server at $1.",
+    "description": "Popup status when the LibreTranslate server can translate the pair; $1 is its host"
+  },
+  "popupPrivacyLibre": {
+    "message": "Translates through your server at $1. Page text goes there and nowhere else.",
+    "description": "Popup footer in place of popupPrivacyLine while a LibreTranslate server is the engine; $1 is its host"
+  },
+  "popupTranslatedBlocksLibre": {
+    "message": "Translated $1 blocks with your server at $2.",
+    "description": "Status line after translating through the user's LibreTranslate server; $1 is a number of blocks, $2 the server host"
+  },
   "popupNoTab": {
     "message": "No active tab.",
     "description": "Status line when the popup cannot find a tab to act on"
@@ -558,7 +614,7 @@
     "message": "Chrome's built-in translator"
   },
   "optionsEngineHint": {
-    "message": "Both run on this device. Chrome's translator gets its language packs from Google through Chrome's own updater and needs 22 GB of free disk. While it is selected, translating a page sends nothing to Mozilla's servers.",
+    "message": "Bergamot and Chrome's translator run on this device. Chrome's translator gets its language packs from Google through Chrome's own updater and needs 22 GB of free disk. While it is selected, translating a page sends nothing to Mozilla's servers.",
     "description": "Options: what the Chrome engine choice means"
   },
   "popupChromeDownloadAndTranslate": {

@@ -20,6 +20,7 @@ import {
 } from "../shared/messages.ts";
 import { ModelStore, type PairBytes } from "./model-store.ts";
 import { ChromeEngine } from "./chrome-translator.ts";
+import { LibreEngine } from "./libretranslate.ts";
 import { prepareForEngine, restoreEdges } from "./text-prep.ts";
 import { referenceScore, type HopQuality } from "../shared/quality.ts";
 import type { WorkerModelInput, WorkerRequest, WorkerResponse, WorkerStatus } from "./bergamot.worker.ts";
@@ -69,6 +70,8 @@ export class EngineHost {
   readonly store = new ModelStore();
   // Chrome's built-in Translator, used instead of Bergamot when the user picked it.
   readonly chrome = new ChromeEngine();
+  // The user's own LibreTranslate server, when they picked that instead.
+  readonly libre = new LibreEngine();
   // Called when the engine has been idle long enough to release everything it holds.
   onIdle: (() => void) | null = null;
   private worker: Worker | null = null;
@@ -127,6 +130,18 @@ export class EngineHost {
           return this.chrome.routeStatus(request.sourceLanguage, request.targetLanguage);
         case "models-list":
           return this.modelsList(environment, true);
+        default:
+          break;
+      }
+    }
+    // The same for a LibreTranslate server: the pair and the language lists are the server's.
+    // Bergamot's installed models stay listed, since the options page still manages them.
+    if (request.engine === "libretranslate" && request.libre) {
+      switch (request.type) {
+        case "route-status":
+          return this.libre.routeStatus(request.libre, request.sourceLanguage, request.targetLanguage);
+        case "models-list":
+          return { ...(await this.modelsList(environment, true)), ...(await this.libre.coverage(request.libre)) };
         default:
           break;
       }
@@ -194,7 +209,9 @@ export class EngineHost {
     const result =
       request.engine === "chrome"
         ? await this.chrome.translate(request.sourceLanguage, request.targetLanguage, texts)
-        : await this.translate(request.sourceLanguage, request.targetLanguage, texts, environment);
+        : request.engine === "libretranslate" && request.libre
+          ? await this.libre.translate(request.libre, request.sourceLanguage, request.targetLanguage, texts)
+          : await this.translate(request.sourceLanguage, request.targetLanguage, texts, environment);
     slots.forEach((slot, position) => {
       fragments[slot] = restoreEdges(result.fragments[position] ?? "", prepared[slot]!);
     });
@@ -268,6 +285,7 @@ export class EngineHost {
     }
     this.stopWorker("The translation engine was shut down");
     this.chrome.release();
+    this.libre.forget();
     this.routeLoads.clear();
     this.routeFiles.clear();
     this.loadLock = Promise.resolve();

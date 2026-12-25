@@ -18,7 +18,7 @@ import {
   type TranslateResponse,
   type UiRequest
 } from "../shared/messages.ts";
-import { autoTranslateTrigger, blockedReason, catalogMaxAgeMs, hostOf, isAlwaysTranslated, loadSettings } from "../shared/settings.ts";
+import { activeEngine, autoTranslateTrigger, blockedReason, catalogMaxAgeMs, hostOf, isAlwaysTranslated, loadSettings } from "../shared/settings.ts";
 import { languageName, t } from "../shared/i18n.ts";
 import { EngineHost } from "../engine/engine-host.ts";
 import { CHROME_NEEDS_DOWNLOAD, CHROME_PACK_UNDELIVERED, CHROME_TOO_LONG, CHROME_UNAVAILABLE } from "../engine/chrome-translator.ts";
@@ -68,8 +68,10 @@ async function engineCall<T>(request: DistributiveOmit<EngineRequest, "target">)
     experimental: settings.experimentalModels,
     catalogMaxAgeMs: catalogMaxAgeMs(settings),
     idleMs: settings.engineIdleSeconds * 1000,
-    // Firefox has no built-in Translator, whatever an imported settings blob says.
-    engine: settings.engine === "chrome" && hasOffscreenApi ? "chrome" : "bergamot",
+    engine: activeEngine(settings, hasOffscreenApi),
+    ...(activeEngine(settings, hasOffscreenApi) === "libretranslate"
+      ? { libre: { url: settings.libreUrl, apiKey: settings.libreApiKey } }
+      : {}),
     // Where the catalog and the model files come from, when the user runs a mirror of their own.
     ...(settings.mirrorUrl ? { mirror: settings.mirrorUrl } : {}),
     ...request

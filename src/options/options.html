@@ -22,13 +22,22 @@
           <label for="target" data-i18n="optionsTargetLabel">Translate pages into</label>
           <select id="target"></select>
         </div>
-        <div class="field" id="engine-field" hidden>
+        <div class="field" id="engine-field">
           <label for="engine" data-i18n="optionsEngineLabel">Translation engine</label>
           <select id="engine">
             <option value="bergamot" data-i18n="optionsEngineBergamot">Bergamot (bundled with Glossa)</option>
-            <option value="chrome" data-i18n="optionsEngineChrome">Chrome's built-in translator</option>
+            <option value="chrome" id="engine-chrome" data-i18n="optionsEngineChrome">Chrome's built-in translator</option>
+            <option value="libretranslate" data-i18n="optionsEngineLibre">Your LibreTranslate server</option>
           </select>
-          <p class="hint" data-i18n="optionsEngineHint">Both run on this device. Chrome's translator gets its language packs from Google through Chrome's own updater and needs 22 GB of free disk. While it is selected, translating a page sends nothing to Mozilla's servers.</p>
+          <div id="libre-fields" hidden>
+            <div class="inline-form">
+              <input type="url" id="libre-url" placeholder="https://translate.example.org/" spellcheck="false" autocomplete="off" aria-label="LibreTranslate server address" data-i18n-attr="aria-label=optionsLibreUrlLabel" />
+              <input type="password" id="libre-key" placeholder="API key (optional)" autocomplete="off" aria-label="API key" data-i18n-attr="aria-label=optionsLibreKeyLabel,placeholder=optionsLibreKeyLabel" />
+              <button type="button" class="btn" id="libre-save" data-i18n="optionsLibreSave">Use this server</button>
+            </div>
+            <p class="hint" data-i18n="optionsLibreHint">Page text is sent to this server to be translated, so only use one you run or trust. The address needs https, unless the server runs on this computer.</p>
+          </div>
+          <p class="hint" id="engine-chrome-hint" data-i18n="optionsEngineHint">Bergamot and Chrome's translator run on this device. Chrome's translator gets its language packs from Google through Chrome's own updater and needs 22 GB of free disk. While it is selected, translating a page sends nothing to Mozilla's servers.</p>
         </div>
         <div class="field">
           <span class="field-label" data-i18n="optionsShowLabel">Show translations</span>
@@ -135,7 +144,8 @@
       <section class="panel">
         <h2 data-i18n="optionsPrivacySection">Privacy</h2>
         <ul class="plain">
-          <li data-i18n="optionsPrivacyEngine">Translation runs inside your browser using the Bergamot engine that Firefox uses. Page text never leaves this device.</li>
+          <li id="privacy-libre" hidden></li>
+          <li id="privacy-engine" data-i18n="optionsPrivacyEngine">Translation runs inside your browser using the Bergamot engine that Firefox uses. Page text never leaves this device.</li>
           <li data-i18n="optionsPrivacyPermission">The extension has no permission to read websites on its own. It only touches a page when you ask it to.</li>
           <li><span data-i18n="optionsPrivacyNetwork">Network access is limited to three Mozilla-operated locations, used only to fetch the model catalog and model files:</span> <code>firefox.settings.services.mozilla.com</code>, <code>firefox-settings-attachments.cdn.mozilla.net</code>, and Mozilla's model bucket at <code>storage.googleapis.com/moz-fx-translations-data--303e-prod-translations-data</code>. <span data-i18n="optionsPrivacyHashes">Every file is checked against the hash Mozilla publishes before it is used.</span></li>
           <li data-i18n="optionsPrivacyTelemetry">No account, no telemetry, no analytics, no crash reporting.</li>

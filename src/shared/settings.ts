@@ -6,8 +6,9 @@ import { sanitizeGlossary, type GlossaryEntry } from "./glossary.ts";
 export type DisplayMode = "bilingual" | "replace";
 export type SiteRule = "always" | "never";
 // Bergamot is bundled and works everywhere. Chrome's built-in Translator is Chrome 138+ on desktop
-// only, with packs from Google's component updater, so it is never the default.
-export type EngineChoice = "bergamot" | "chrome";
+// only, with packs from Google's component updater, so it is never the default. A LibreTranslate
+// server sends page text to a host the user names, so it is only ever picked by hand.
+export type EngineChoice = "bergamot" | "chrome" | "libretranslate";
 
 export interface Settings {
   schemaVersion: 1;
@@ -39,6 +40,10 @@ export interface Settings {
   // A model mirror the user runs, as a normalised base address ending in "/", or "" for Mozilla's
   // hosts. With one set, the catalog and every model file come from there and nowhere else.
   mirrorUrl: string;
+  // The user's LibreTranslate server, normalised like a mirror (https, or http on this computer),
+  // or "". Its API key, when the server asks for one.
+  libreUrl: string;
+  libreApiKey: string;
   // Terms the user never wants translated, or always wants translated their own way.
   glossary: GlossaryEntry[];
   // How long the engine keeps its models loaded after the last request, in seconds. Longer saves
@@ -67,6 +72,8 @@ export function defaultSettings(uiLanguage?: string): Settings {
     experimentalModels: false,
     engine: "bergamot",
     mirrorUrl: "",
+    libreUrl: "",
+    libreApiKey: "",
     glossary: [],
     engineIdleSeconds: 15
   };
@@ -99,10 +106,12 @@ export function mergeSettings(stored: unknown, uiLanguage?: string): Settings {
   if (typeof input.selectionPopup === "boolean") out.selectionPopup = input.selectionPopup;
   if (typeof input.skipFormFields === "boolean") out.skipFormFields = input.skipFormFields;
   if (typeof input.experimentalModels === "boolean") out.experimentalModels = input.experimentalModels;
-  if (input.engine === "bergamot" || input.engine === "chrome") out.engine = input.engine;
+  if (input.engine === "bergamot" || input.engine === "chrome" || input.engine === "libretranslate") out.engine = input.engine;
   // Whatever is stored goes through the same check as what is typed: an imported settings blob
   // with a plain-http or credential-bearing address gets Mozilla's hosts, not that address.
   if (typeof input.mirrorUrl === "string") out.mirrorUrl = normalizeMirrorUrl(input.mirrorUrl) ?? "";
+  if (typeof input.libreUrl === "string") out.libreUrl = normalizeMirrorUrl(input.libreUrl) ?? "";
+  if (typeof input.libreApiKey === "string") out.libreApiKey = input.libreApiKey.trim().slice(0, 256);
   out.glossary = sanitizeGlossary(input.glossary);
   if (typeof input.engineIdleSeconds === "number" && ENGINE_IDLE_CHOICES.includes(input.engineIdleSeconds)) {
     out.engineIdleSeconds = input.engineIdleSeconds;
@@ -134,6 +143,14 @@ export function mergeSettings(stored: unknown, uiLanguage?: string): Settings {
     out.siteRules = rules;
   }
   return out;
+}
+
+// The engine that actually runs. Chrome's only where the browser has it (Firefox never does,
+// whatever an imported settings blob says), a LibreTranslate server only once one is set.
+export function activeEngine(settings: Pick<Settings, "engine" | "libreUrl">, chromeAvailable: boolean): EngineChoice {
+  if (settings.engine === "chrome" && chromeAvailable) return "chrome";
+  if (settings.engine === "libretranslate" && settings.libreUrl) return "libretranslate";
+  return "bergamot";
 }
 
 // The catalog is the only periodic network call Glossa makes, so the interval is a setting rather

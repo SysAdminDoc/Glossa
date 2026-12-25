@@ -122,6 +122,48 @@
   "popupReportFailed": {
     "message": "Der Bericht konnte nicht kopiert werden: $1"
   },
+  "optionsEngineLibre": {
+    "message": "Dein LibreTranslate-Server"
+  },
+  "optionsLibreUrlLabel": {
+    "message": "Adresse des LibreTranslate-Servers"
+  },
+  "optionsLibreKeyLabel": {
+    "message": "API-Schlüssel (optional)"
+  },
+  "optionsLibreSave": {
+    "message": "Diesen Server verwenden"
+  },
+  "optionsLibreHint": {
+    "message": "Der Seitentext wird zum Übersetzen an diesen Server geschickt, nutze also nur einen, den du selbst betreibst oder dem du vertraust. Die Adresse braucht https, außer der Server läuft auf diesem Computer."
+  },
+  "optionsLibreInvalid": {
+    "message": "Gib eine https://-Adresse ein, oder eine http://-Adresse auf diesem Computer."
+  },
+  "optionsLibreNoAccess": {
+    "message": "Glossa durfte $1 nicht erreichen, daher wird der Server nicht verwendet."
+  },
+  "optionsLibreFailed": {
+    "message": "$1 konnte nicht verwendet werden: $2"
+  },
+  "optionsLibreNotServer": {
+    "message": "er hat nicht wie ein LibreTranslate-Server geantwortet"
+  },
+  "optionsLibreConnected": {
+    "message": "Mit $1 verbunden. Der Server bietet $2 Sprachen."
+  },
+  "popupLibreNoPair": {
+    "message": "Dein Server unter $3 kann nicht von $1 nach $2 übersetzen."
+  },
+  "popupLibreReady": {
+    "message": "Bereit. Der Seitentext geht an deinen Server unter $1."
+  },
+  "popupPrivacyLibre": {
+    "message": "Übersetzt über deinen Server unter $1. Der Seitentext geht dorthin und sonst nirgends."
+  },
+  "popupTranslatedBlocksLibre": {
+    "message": "$1 Blöcke mit deinem Server unter $2 übersetzt."
+  },
   "popupNoTab": {
     "message": "Kein aktiver Tab."
   },
@@ -420,7 +462,7 @@
     "message": "Integrierter Übersetzer von Chrome"
   },
   "optionsEngineHint": {
-    "message": "Beide laufen auf diesem Gerät. Der Übersetzer von Chrome lädt seine Sprachpakete über den Chrome-eigenen Updater von Google und braucht 22 GB freien Speicher. Solange er ausgewählt ist, geht beim Übersetzen einer Seite nichts an Server von Mozilla."
+    "message": "Bergamot und der Übersetzer von Chrome laufen auf diesem Gerät. Der Übersetzer von Chrome lädt seine Sprachpakete über den Chrome-eigenen Updater von Google und braucht 22 GB freien Speicher. Solange er ausgewählt ist, geht beim Übersetzen einer Seite nichts an Server von Mozilla."
   },
   "popupChromeDownloadAndTranslate": {
     "message": "Sprachpaket laden und übersetzen"

@@ -4,12 +4,6 @@ Open work only. Items come from the 2026-09-10 research pass (see RESEARCH.md) a
 
 ## P3
 
-- [ ] G-15 — Optional self-hosted LibreTranslate endpoint
-  Why: no maintained LibreTranslate extension exists; the server has 16k stars and Simple Translate's request for it has been open since 2021.
-  Touches: engine interface from G-06, options (endpoint URL, optional host permission for it)
-  Acceptance: with an endpoint set, the page translates through it and the request goes only to that host.
-  Complexity: M
-
 - [ ] G-16 — PDF translation in the browser's viewer
   Why: repeatedly requested, poorly served. Needs a text-layer approach rather than DOM replacement.
   Complexity: XL

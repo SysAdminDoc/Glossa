@@ -58,6 +58,7 @@ Glossa has no cloud engine in its code at all, so there's nothing to opt out of.
 - A glossary on the options page. Put a product name or a term of art on a line and it's never translated. Write `term = translation` and every page, tooltip and selection uses your translation instead of the engine's.
 - Downloads each language model once (roughly 20 to 45 MB per direction), verifies it against Mozilla's published hashes, and keeps it on disk. You see the size before anything downloads and can delete models from the options page.
 - Can use Chrome's built-in translator instead (Chrome 138 or newer, on a desktop with 22 GB of free disk). It runs on your device too. Chrome fetches its language packs from Google the first time you click Translate for a pair, and Glossa sends nothing to Mozilla while it's selected. Bergamot stays the default, and Firefox doesn't offer the choice.
+- Can send pages to a [LibreTranslate](https://github.com/LibreTranslate/LibreTranslate) server you run, in either browser. Put its address (and an API key, if it wants one) under Translation engine. This is the one setup where page text leaves your device, so the popup names the server while it's selected. The address has to be https, or http on the same computer.
 
 Glossa's own interface follows your browser's language. English, Spanish, German, French, Japanese and Chinese are included, and anything else falls back to English. Language names in the menus come in the same language, so a German interface lists "Japanisch", not "Japanese".
 
@@ -152,10 +153,11 @@ The engine binary ships inside the package. Models are data. The catalog at `fir
 
 ## Privacy
 
-- Translation happens in a Web Worker inside the extension. No page text is sent anywhere.
+- Translation happens in a Web Worker inside the extension. No page text is sent anywhere, unless you point Glossa at a LibreTranslate server of your own (see below).
 - The extension has no host permission for websites. It injects its script only into the tab you invoke it on.
 - Network access is limited to three Mozilla-operated locations, and only for model downloads. You can verify this in the manifest and in the browser's network log. On Chromium browsers the model bytes come from a Mozilla bucket hosted on Google Cloud Storage, so Google's edge sees a download of a static file for a language pair. If you'd rather avoid even that, run your own mirror (next section).
 - With Chrome's built-in translator selected, Glossa itself fetches nothing to translate a page. Chrome downloads its language packs through its own component updater, so that traffic is between you and Google, the same as for any site that uses the API.
+- With your own LibreTranslate server selected, the text of the blocks being translated goes to that server and to nothing else. Glossa asks for permission to reach that one host when you save it, and the popup and the options page both say where the text is going.
 - No analytics, no crash reporting, no account, no update checks beyond what the browser does for any extension.
 
 ## Running your own model mirror

@@ -122,6 +122,48 @@
   "popupReportFailed": {
     "message": "No se pudo copiar el informe: $1"
   },
+  "optionsEngineLibre": {
+    "message": "Tu servidor de LibreTranslate"
+  },
+  "optionsLibreUrlLabel": {
+    "message": "Dirección del servidor de LibreTranslate"
+  },
+  "optionsLibreKeyLabel": {
+    "message": "Clave de API (opcional)"
+  },
+  "optionsLibreSave": {
+    "message": "Usar este servidor"
+  },
+  "optionsLibreHint": {
+    "message": "El texto de la página se envía a este servidor para traducirlo, así que usa solo uno que gestiones tú o en el que confíes. La dirección necesita https, salvo que el servidor esté en este ordenador."
+  },
+  "optionsLibreInvalid": {
+    "message": "Escribe una dirección https://, o una http:// de este ordenador."
+  },
+  "optionsLibreNoAccess": {
+    "message": "Glossa no tiene permiso para conectar con $1, así que no usa ese servidor."
+  },
+  "optionsLibreFailed": {
+    "message": "No se pudo usar $1: $2"
+  },
+  "optionsLibreNotServer": {
+    "message": "no respondió como un servidor de LibreTranslate"
+  },
+  "optionsLibreConnected": {
+    "message": "Conectado a $1. Ofrece $2 idiomas."
+  },
+  "popupLibreNoPair": {
+    "message": "Tu servidor en $3 no puede traducir de $1 a $2."
+  },
+  "popupLibreReady": {
+    "message": "Listo. El texto de la página va a tu servidor en $1."
+  },
+  "popupPrivacyLibre": {
+    "message": "Traduce con tu servidor en $1. El texto de la página va ahí y a ningún otro sitio."
+  },
+  "popupTranslatedBlocksLibre": {
+    "message": "$1 bloques traducidos con tu servidor en $2."
+  },
   "popupNoTab": {
     "message": "No hay ninguna pestaña activa."
   },
@@ -420,7 +462,7 @@
     "message": "Traductor integrado de Chrome"
   },
   "optionsEngineHint": {
-    "message": "Los dos funcionan en este dispositivo. El traductor de Chrome descarga sus paquetes de idioma de Google a través del actualizador de Chrome y necesita 22 GB libres en el disco. Mientras está seleccionado, traducir una página no envía nada a los servidores de Mozilla."
+    "message": "Bergamot y el traductor de Chrome funcionan en este dispositivo. El traductor de Chrome descarga sus paquetes de idioma de Google a través del actualizador de Chrome y necesita 22 GB libres en el disco. Mientras está seleccionado, traducir una página no envía nada a los servidores de Mozilla."
   },
   "popupChromeDownloadAndTranslate": {
     "message": "Descargar el paquete de idioma y traducir"

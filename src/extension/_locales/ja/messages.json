@@ -122,6 +122,48 @@
   "popupReportFailed": {
     "message": "レポートをコピーできませんでした: $1"
   },
+  "optionsEngineLibre": {
+    "message": "自分の LibreTranslate サーバー"
+  },
+  "optionsLibreUrlLabel": {
+    "message": "LibreTranslate サーバーのアドレス"
+  },
+  "optionsLibreKeyLabel": {
+    "message": "API キー (任意)"
+  },
+  "optionsLibreSave": {
+    "message": "このサーバーを使う"
+  },
+  "optionsLibreHint": {
+    "message": "ページのテキストは翻訳のためこのサーバーに送られます。自分で運用しているか信頼できるサーバーだけを使ってください。サーバーがこのコンピューター上にない場合、アドレスは https が必要です。"
+  },
+  "optionsLibreInvalid": {
+    "message": "https:// のアドレス、またはこのコンピューター上の http:// のアドレスを入力してください。"
+  },
+  "optionsLibreNoAccess": {
+    "message": "Glossa は $1 への接続を許可されなかったため、このサーバーは使われません。"
+  },
+  "optionsLibreFailed": {
+    "message": "$1 を使えませんでした: $2"
+  },
+  "optionsLibreNotServer": {
+    "message": "LibreTranslate サーバーとしての応答がありませんでした"
+  },
+  "optionsLibreConnected": {
+    "message": "$1 に接続しました。$2 言語に対応しています。"
+  },
+  "popupLibreNoPair": {
+    "message": "$3 のサーバーは $1 から $2 への翻訳に対応していません。"
+  },
+  "popupLibreReady": {
+    "message": "準備完了。ページのテキストは $1 のサーバーに送られます。"
+  },
+  "popupPrivacyLibre": {
+    "message": "$1 のサーバーで翻訳します。ページのテキストはそこ以外には送られません。"
+  },
+  "popupTranslatedBlocksLibre": {
+    "message": "$2 のサーバーで $1 ブロックを翻訳しました。"
+  },
   "popupNoTab": {
     "message": "アクティブなタブがありません。"
   },
@@ -420,7 +462,7 @@
     "message": "Chrome の組み込み翻訳"
   },
   "optionsEngineHint": {
-    "message": "どちらもこの端末上で動作します。Chrome の翻訳は言語パックを Chrome のアップデーター経由で Google から取得し、22 GB の空き容量が必要です。選択中は、ページを翻訳しても Mozilla のサーバーには何も送信されません。"
+    "message": "Bergamot と Chrome の翻訳はどちらもこの端末上で動作します。Chrome の翻訳は言語パックを Chrome のアップデーター経由で Google から取得し、22 GB の空き容量が必要です。選択中は、ページを翻訳しても Mozilla のサーバーには何も送信されません。"
   },
   "popupChromeDownloadAndTranslate": {
     "message": "言語パックをダウンロードして翻訳"

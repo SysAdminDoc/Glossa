@@ -6,7 +6,7 @@ import { formatGlossary, parseGlossary } from "../shared/glossary.ts";
 import { knownLanguageCodes } from "../shared/languages.ts";
 import type { ModelsListResponse, ProgressEvent, RouteStatus } from "../shared/messages.ts";
 import { describeQuality } from "../shared/quality.ts";
-import { ENGINE_IDLE_CHOICES, loadSettings, saveSettings, type DisplayMode, type Settings, type SiteRule } from "../shared/settings.ts";
+import { activeEngine, ENGINE_IDLE_CHOICES, loadSettings, saveSettings, type DisplayMode, type Settings, type SiteRule } from "../shared/settings.ts";
 import { sendUi } from "../shared/ui-client.ts";
 
 const $ = <T extends HTMLElement>(id: string): T => {
@@ -45,6 +45,58 @@ function fillLanguages(select: HTMLSelectElement, codes: string[], selected?: st
 async function persist(patch: Partial<Settings>): Promise<void> {
   settings = await saveSettings(patch);
   toast(t("optionsSaved"), "ok");
+  renderPrivacy();
+}
+
+// "Page text never leaves this device" stops being true while a LibreTranslate server is the
+// engine, so the privacy list says where the text goes instead.
+function renderPrivacy(): void {
+  const libre = activeEngine(settings, false) === "libretranslate";
+  $("privacy-engine").hidden = libre;
+  $("privacy-libre").hidden = !libre;
+  if (libre) $("privacy-libre").textContent = t("popupPrivacyLibre", new URL(settings.libreUrl).host);
+}
+
+// The LibreTranslate server is asked for from the click, like a mirror, and saved only once it
+// answers its language list: an address Glossa cannot use would fail every page with a network error.
+function wireLibreServer(): void {
+  const address = $<HTMLInputElement>("libre-url");
+  const key = $<HTMLInputElement>("libre-key");
+  address.value = settings.libreUrl;
+  key.value = settings.libreApiKey;
+  $("libre-save").addEventListener("click", () => {
+    const url = normalizeMirrorUrl(address.value);
+    if (!url) {
+      toast(t("optionsLibreInvalid"), "error");
+      return;
+    }
+    const host = new URL(url).host;
+    api.permissions.request({ origins: [mirrorPermissionPattern(url)] }).then(
+      async (granted) => {
+        if (!granted) {
+          toast(t("optionsLibreNoAccess", host), "error");
+          return;
+        }
+        let count: number;
+        try {
+          const response = await fetch(`${url}languages`, { credentials: "omit", cache: "no-store", signal: AbortSignal.timeout(10_000) });
+          if (!response.ok) throw new Error(`HTTP ${response.status}`);
+          const languages: unknown = await response.json();
+          if (!Array.isArray(languages)) throw new Error(t("optionsLibreNotServer"));
+          count = languages.length;
+        } catch (error) {
+          toast(t("optionsLibreFailed", host, error instanceof Error ? error.message : String(error)), "error");
+          return;
+        }
+        settings = await saveSettings({ engine: "libretranslate", libreUrl: url, libreApiKey: key.value });
+        renderPrivacy();
+        address.value = url;
+        toast(t("optionsLibreConnected", host, String(count)), "ok");
+        await refreshModels();
+      },
+      () => toast(t("optionsLibreNoAccess", host), "error")
+    );
+  });
 }
 
 function renderModes(): void {
@@ -300,14 +352,24 @@ async function init(): Promise<void> {
   target.addEventListener("change", () => void persist({ targetLanguage: target.value }).then(fillAlways));
 
   // Chrome's own translator is offered only where this page can see it (Chrome 138 or later, on a
-  // desktop), so Firefox never shows the choice. Someone who picked it keeps a way back, even if the
-  // browser has since lost the API.
-  if (typeof self.Translator?.create === "function" || settings.engine === "chrome") {
-    const engine = $<HTMLSelectElement>("engine");
-    $("engine-field").hidden = false;
-    engine.value = settings.engine;
-    engine.addEventListener("change", () => void persist({ engine: engine.value === "chrome" ? "chrome" : "bergamot" }));
-  }
+  // desktop), so Firefox never lists it. Someone who picked it keeps a way back, even if the
+  // browser has since lost the API. A LibreTranslate server is offered everywhere, and becomes the
+  // engine only once its address is saved and answers.
+  const engine = $<HTMLSelectElement>("engine");
+  const libreFields = $("libre-fields");
+  const chromeOffered = typeof self.Translator?.create === "function" || settings.engine === "chrome";
+  $<HTMLOptionElement>("engine-chrome").hidden = !chromeOffered;
+  $("engine-chrome-hint").hidden = !chromeOffered;
+  engine.value = settings.engine === "libretranslate" && !settings.libreUrl ? "bergamot" : settings.engine;
+  libreFields.hidden = engine.value !== "libretranslate";
+  engine.addEventListener("change", () => {
+    libreFields.hidden = engine.value !== "libretranslate";
+    if (engine.value === "libretranslate" && !settings.libreUrl) return;
+    const choice = engine.value === "chrome" || engine.value === "libretranslate" ? engine.value : "bergamot";
+    void persist({ engine: choice }).then(refreshModels);
+  });
+  wireLibreServer();
+  renderPrivacy();
 
   for (const button of document.querySelectorAll<HTMLButtonElement>(".segmented button")) {
     button.addEventListener("click", () => {
