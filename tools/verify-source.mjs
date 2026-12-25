@@ -16,8 +16,14 @@ const dist = path.join(root, "dist");
 const scratch = path.join(root, ".tmp", "verify-source");
 const pkg = JSON.parse(await readFile(path.join(root, "package.json"), "utf8"));
 
+// Started through `npm run`, this process carries the caller's npm settings as npm_config_*
+// variables, and a nested npm reads them as if they were typed on its command line. One of them
+// (allow-scripts from a user npmrc) makes `npm ci` refuse to run at all since npm 11. The unpacked
+// archive is built the way a stranger would build it, so it gets none of them.
+const cleanEnv = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^npm_config_/i.test(name)));
+
 function run(command, args, cwd) {
-  const result = spawnSync(command, args, { cwd, stdio: "inherit", shell: process.platform === "win32" });
+  const result = spawnSync(command, args, { cwd, stdio: "inherit", shell: process.platform === "win32", env: cleanEnv });
   if (result.status !== 0) throw new Error(`${command} ${args.join(" ")} failed in ${cwd}`);
 }
 

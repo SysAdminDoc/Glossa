@@ -25,6 +25,8 @@ const FILES = [
   "eslint.config.mjs",
   "README.md",
   "LICENSE",
+  // The build copies it into both packages, so a build from the archive needs it too.
+  "NOTICE",
   "CHANGELOG.md"
 ];
 const SKIP = new Set([".zst", ".wasm"]);
