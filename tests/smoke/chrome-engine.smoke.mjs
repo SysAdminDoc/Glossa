@@ -21,8 +21,28 @@ const fixtureDir = path.join(root, "tests", "fixtures");
 const english = JSON.parse(await readFile(path.join(root, "src", "extension", "_locales", "en", "messages.json"), "utf8"));
 const MOZILLA = /(^|\.)mozilla\.(com|net)$|moz-fx-translations/;
 
+const RESOURCES = `performance.getEntriesByType("resource").map((entry) => entry.name)`;
+
 function assert(condition, message) {
   if (!condition) throw new Error(`smoke:chrome-engine: ${message}`);
+}
+
+// Polls an async check inside a page. waitForFunction is no use for one: the promise an async
+// predicate returns is truthy, so that wait ends at once.
+async function until(target, check, message, timeout = 30_000) {
+  const deadline = Date.now() + timeout;
+  while (!(await target.evaluate(check))) {
+    assert(Date.now() < deadline, message);
+    await target.waitForTimeout(100);
+  }
+}
+
+function isMozilla(url) {
+  try {
+    return MOZILLA.test(new URL(url).hostname) || MOZILLA.test(url);
+  } catch {
+    return false;
+  }
 }
 
 const server = http.createServer(async (request, response) => {
@@ -93,6 +113,8 @@ try {
   });
   const options = await context.newPage();
   await options.goto(`chrome-extension://${extensionId}/options.html`);
+  // The page fills its controls once its settings are read; the language list comes in that step.
+  await options.waitForFunction(() => document.querySelectorAll("#target option").length > 1, null, { timeout: 30_000 });
   const offered = await options.evaluate(() => ({
     translator: typeof self.Translator,
     hidden: document.getElementById("engine-field")?.hidden ?? null,
@@ -101,11 +123,29 @@ try {
   assert(offered.translator === "function", "this Chrome exposes no Translator API (needs Chrome 138+ on a qualifying desktop)");
   assert(offered.hidden === false, "the engine choice is hidden although the browser has the API");
   assert(offered.value === "chrome", `the engine choice shows "${offered.value}" instead of the stored setting`);
-  // The control stores what it shows, in both directions.
+  // Opened with Chrome's engine selected, the options page has asked Mozilla for nothing. Read once
+  // its list of models has come back, so a request still on its way is not missed.
+  await options.waitForFunction(
+    (loading) => {
+      const text = document.getElementById("catalog-status")?.textContent ?? "";
+      return text !== "" && text !== loading;
+    },
+    english.optionsCatalogLoading.message,
+    { timeout: 30_000 }
+  );
+  const openedWithChrome = ((await inOffscreen(RESOURCES)) ?? []).filter(isMozilla);
+  assert(openedWithChrome.length === 0, `the options page reached Mozilla's hosts with Chrome's engine selected: ${openedWithChrome.join(", ")}`);
+  // The control stores what it shows, in both directions. Picking Bergamot lists its languages from
+  // Mozilla's catalog at once, which is right for Bergamot. That request is waited for and set
+  // aside, so the check at the end reads only what happened with Chrome's engine selected.
   await options.selectOption("#engine", "bergamot");
-  await options.waitForFunction(async () => (await chrome.storage.local.get("settings")).settings?.engine === "bergamot");
+  await until(options, async () => (await chrome.storage.local.get("settings")).settings?.engine === "bergamot", "picking Bergamot was not stored");
+  for (let waited = 0; waited < 30_000 && !((await inOffscreen(RESOURCES)) ?? []).some(isMozilla); waited += 250) {
+    await options.waitForTimeout(250);
+  }
   await options.selectOption("#engine", "chrome");
-  await options.waitForFunction(async () => (await chrome.storage.local.get("settings")).settings?.engine === "chrome");
+  await until(options, async () => (await chrome.storage.local.get("settings")).settings?.engine === "chrome", "picking Chrome's engine was not stored");
+  await inOffscreen("performance.clearResourceTimings()");
   await options.close();
   console.info("smoke:chrome-engine: the options page offers the engine choice and stores it");
 
@@ -203,7 +243,7 @@ try {
 
   // Nothing may have gone to Mozilla. Page and popup requests are visible to Playwright; the
   // offscreen document is where the model store lives, so its own resource timeline is read too.
-  const offscreenFetches = await inOffscreen(`performance.getEntriesByType("resource").map((entry) => entry.name)`);
+  const offscreenFetches = await inOffscreen(RESOURCES);
   // The document closes itself after 15 idle seconds, and a timeline that is gone reads as clean.
   assert(offscreenFetches !== null, "the offscreen document was gone before its requests could be read");
   const popupFetches = await popup.evaluate(() => performance.getEntriesByType("resource").map((entry) => entry.name));
@@ -212,13 +252,7 @@ try {
     ...offscreenFetches.map((url) => ["offscreen", url]),
     ...popupFetches.map((url) => ["popup", url]),
     ...closedPopupFetches.map((url) => ["first popup", url])
-  ].filter(([, url]) => {
-    try {
-      return MOZILLA.test(new URL(url).hostname) || MOZILLA.test(url);
-    } catch {
-      return false;
-    }
-  });
+  ].filter(([, url]) => isMozilla(url));
   assert(
     offending.length === 0,
     `requests reached Mozilla's hosts: ${offending.map(([where, url]) => `${where} ${url}`).join(", ")}`

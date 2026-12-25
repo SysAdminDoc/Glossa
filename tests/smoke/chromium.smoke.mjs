@@ -19,6 +19,16 @@ function assert(condition, message) {
   if (!condition) throw new Error(`smoke: ${message}`);
 }
 
+// Polls an async check inside a page. waitForFunction is no use for one: the promise an async
+// predicate returns is truthy, so that wait ends at once.
+async function until(target, check, message, timeout = 30_000) {
+  const deadline = Date.now() + timeout;
+  while (!(await target.evaluate(check))) {
+    assert(Date.now() < deadline, message);
+    await target.waitForTimeout(100);
+  }
+}
+
 async function serveFixtures() {
   const server = http.createServer(async (request, response) => {
     const file = path.join(fixtureDir, path.basename(new URL(request.url, "http://127.0.0.1").pathname));
@@ -83,15 +93,22 @@ try {
   // user's way. The box stores on leaving it, and shows back what was stored.
   const options = await context.newPage();
   await options.goto(`chrome-extension://${extensionId}/options.html`);
+  // The page fills its controls once its settings are read, the glossary box included, and typing
+  // before that would be drawn over. The language list is filled in the same step.
+  await options.waitForFunction(() => document.querySelectorAll("#target option").length > 1, null, { timeout: 30_000 });
   // The last two are checked where they land: the text box translation and the selection popover.
   await options.fill("#glossary", "plaza mayor\n\nbiblioteca municipal =  Glossa Library \nmartes = TUESDAY\ndomingos = SUNDAYS");
   await options.locator("#glossary").blur();
-  await options.waitForFunction(async () => (await chrome.storage.local.get("settings")).settings?.glossary?.length === 4);
-  const shownBack = await options.$eval("#glossary", (box) => box.value);
-  assert(
-    shownBack === "plaza mayor\nbiblioteca municipal = Glossa Library\nmartes = TUESDAY\ndomingos = SUNDAYS",
-    `the glossary box shows "${shownBack}"`
+  await until(
+    options,
+    async () => (await chrome.storage.local.get("settings")).settings?.glossary?.length === 4,
+    "the glossary was not stored as four terms"
   );
+  // Stored first, shown back a moment after.
+  const stored = "plaza mayor\nbiblioteca municipal = Glossa Library\nmartes = TUESDAY\ndomingos = SUNDAYS";
+  await options.waitForFunction((expected) => document.getElementById("glossary")?.value === expected, stored, { timeout: 5_000 }).catch(() => undefined);
+  const shownBack = await options.$eval("#glossary", (box) => box.value);
+  assert(shownBack === stored, `the glossary box shows "${shownBack}"`);
   // Picking a pair to download says how good it is, both halves of a route through English included.
   await options.waitForFunction(() => document.querySelector("#install-to option[value='fr']") !== null, null, { timeout: 60_000 });
   await options.selectOption("#install-from", "es");
@@ -155,14 +172,24 @@ try {
     text: document.getElementById("progress-text")?.textContent ?? "",
     button: document.getElementById("action")?.textContent ?? ""
   }));
-  console.info(`smoke: popup reopened mid-download shows "${reopened.text}" (button "${reopened.button}")`);
-  assert(
-    !reopened.hidden && reopened.button === "Translating…" && /^(Downloading|Verifying|Loading|Translat)/.test(reopened.text),
-    `the reopened popup lost the running download: ${JSON.stringify(reopened)}`
+  if (reopened.button === "Show original") {
+    // On a fast connection the download and the page can both finish while the popup is loading.
+    // There is no running download left to show, and the finished page is checked just below.
+    console.info("smoke: the translation finished before the popup came back (live bar not exercised)");
+  } else {
+    console.info(`smoke: popup reopened mid-download shows "${reopened.text}" (button "${reopened.button}")`);
+    assert(
+      !reopened.hidden && reopened.button === "Translating…" && /^(Downloading|Verifying|Loading|Translat)/.test(reopened.text),
+      `the reopened popup lost the running download: ${JSON.stringify(reopened)}`
+    );
+  }
+  // A frame that finishes after the page puts the bar back up while it works, so the popup is done
+  // when the button and the bar both say so.
+  await popup.waitForFunction(
+    () => document.getElementById("action")?.textContent === "Show original" && document.getElementById("progress")?.hidden === true,
+    null,
+    { timeout: 240_000 }
   );
-  await popup.waitForFunction(() => document.getElementById("action")?.textContent === "Show original", null, {
-    timeout: 240_000
-  });
   const status = await popup.$eval("#status", (element) => element.textContent);
   assert(/^Translated \d+ blocks/.test(status ?? ""), `the reopened popup did not report the finished page: "${status}"`);
   assert(await popup.$eval("#progress", (box) => box.hidden), "the progress bar stayed up after the page was translated");
@@ -480,6 +507,11 @@ try {
 
   await popup.click("#action");
   await popup.waitForFunction(() => document.getElementById("action")?.textContent === "Translate page", null, {
+    timeout: 30_000
+  });
+  // The button follows the page's own report, which can land before the click's answer has written
+  // the status, so wait for the line the translation left to be replaced.
+  await popup.waitForFunction(() => !/^Translated \d+ blocks/.test(document.getElementById("status")?.textContent ?? ""), null, {
     timeout: 30_000
   });
   const restoredStatus = await popup.$eval("#status", (status) => status.textContent ?? "");
