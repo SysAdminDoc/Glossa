@@ -13,7 +13,9 @@ if (!version || !/^\d+\.\d+\.\d+$/.test(version)) {
   process.exit(2);
 }
 
-const today = new Date().toISOString().slice(0, 10);
+// The date here, not in UTC: an evening release would otherwise be stamped with tomorrow's date.
+const now = new Date();
+const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
 
 async function editJson(file, edit) {
   const full = path.join(root, file);
@@ -38,6 +40,11 @@ async function editText(file, edit) {
 await editJson("package.json", (pkg) => {
   pkg.version = version;
 });
+// The lockfile repeats the package's own version in two places.
+await editJson("package-lock.json", (lock) => {
+  lock.version = version;
+  if (lock.packages?.[""]) lock.packages[""].version = version;
+});
 for (const manifest of ["src/extension/manifest.chrome.json", "src/extension/manifest.firefox.json"]) {
   await editJson(manifest, (data) => {
     data.version = version;
@@ -49,10 +56,12 @@ await editText("README.md", (text) => text.replace(/version-\d+\.\d+\.\d+-/, `ve
 
 await editText("CHANGELOG.md", (text) => {
   if (text.includes(`## [${version}]`)) return text;
-  if (!text.includes("## [Unreleased]")) {
-    throw new Error("CHANGELOG.md has no ## [Unreleased] section to release");
+  // The heading is written with and without brackets; both mean the same section.
+  const heading = /^## \[?Unreleased\]?[ \t]*$/m;
+  if (!heading.test(text)) {
+    throw new Error("CHANGELOG.md has no ## Unreleased section to release");
   }
-  return text.replace("## [Unreleased]", `## [${version}] - ${today}`);
+  return text.replace(heading, `## [${version}] - ${today}`);
 });
 
 console.info(`bump: Glossa v${version} (${today})`);
