@@ -113,6 +113,15 @@
   "popupRemembered": {
     "message": "使用你为此网站选择的语言：$1。"
   },
+  "popupCopyReport": {
+    "message": "复制报告"
+  },
+  "popupReportCopied": {
+    "message": "已复制包含最近 $1 个文本块的报告。请粘贴到你的问题报告中。"
+  },
+  "popupReportFailed": {
+    "message": "无法复制报告：$1"
+  },
   "popupNoTab": {
     "message": "没有活动标签页。"
   },

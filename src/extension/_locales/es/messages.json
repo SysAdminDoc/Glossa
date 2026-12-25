@@ -113,6 +113,15 @@
   "popupRemembered": {
     "message": "Se usa $1, el idioma que elegiste para este sitio."
   },
+  "popupCopyReport": {
+    "message": "Copiar informe"
+  },
+  "popupReportCopied": {
+    "message": "Informe copiado con los últimos $1 bloques. Pégalo en tu informe de error."
+  },
+  "popupReportFailed": {
+    "message": "No se pudo copiar el informe: $1"
+  },
   "popupNoTab": {
     "message": "No hay ninguna pestaña activa."
   },

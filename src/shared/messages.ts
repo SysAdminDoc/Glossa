@@ -61,7 +61,22 @@ export type PageCommand =
   | { type: "glossa:page-command"; command: "translate-selection"; targetLanguage: string }
   // Composing in one language and sending in another: the field the user right-clicked in is
   // translated in place, and the browser's own undo puts it back.
-  | { type: "glossa:page-command"; command: "translate-field"; targetLanguage: string };
+  | { type: "glossa:page-command"; command: "translate-field"; targetLanguage: string }
+  // What the popup's "Copy report" reads: the blocks this page last sent to the engine.
+  | { type: "glossa:page-command"; command: "report" };
+
+// One block as the engine saw it, kept in the page's memory for a report the reader copies
+// themselves. Never stored and never sent anywhere.
+export interface ReportUnit {
+  sourceLanguage: string;
+  targetLanguage: string;
+  sent: string;
+  received: string;
+}
+export interface PageReport {
+  displayMode: DisplayMode | null;
+  units: ReportUnit[];
+}
 
 export interface PageState {
   injected: true;
@@ -116,6 +131,10 @@ export interface TranslateFieldRequest {
   type: "glossa:translate-field";
   tabId: number;
 }
+export interface PageReportRequest {
+  type: "glossa:page-report";
+  tabId: number;
+}
 
 export interface ModelsListRequest {
   type: "glossa:models:list";
@@ -162,6 +181,7 @@ export type UiRequest =
   | RestorePageRequest
   | TranslateSelectionRequest
   | TranslateFieldRequest
+  | PageReportRequest
   | ModelsListRequest
   | ModelsInstallRequest
   | ModelsDeleteRequest

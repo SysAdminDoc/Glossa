@@ -113,6 +113,15 @@
   "popupRemembered": {
     "message": "このサイト用に選んだ言語 $1 を使います。"
   },
+  "popupCopyReport": {
+    "message": "レポートをコピー"
+  },
+  "popupReportCopied": {
+    "message": "直近の $1 ブロックを含むレポートをコピーしました。不具合報告に貼り付けてください。"
+  },
+  "popupReportFailed": {
+    "message": "レポートをコピーできませんでした: $1"
+  },
   "popupNoTab": {
     "message": "アクティブなタブがありません。"
   },

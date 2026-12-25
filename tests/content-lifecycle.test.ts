@@ -146,6 +146,18 @@ test("a block the engine refuses is not counted, and its reason is a notice rath
   assert.equal(state.blocksDone, 29, "the refused block was counted as translated");
   assert.equal(state.notice, "One block was too long.");
   assert.equal(state.lastError, null, "a refused block turned a translated page into an error");
+
+  // "Copy report" reads the last 20 blocks back from memory, as sent and as received.
+  const report = (await command({ command: "report" })) as unknown as {
+    displayMode: string | null;
+    units: Array<{ sourceLanguage: string; targetLanguage: string; sent: string; received: string }>;
+  };
+  assert.equal(report.displayMode, "bilingual");
+  assert.equal(report.units.length, 20);
+  const last = report.units.at(-1);
+  assert.match(last?.sent ?? "", /número 30 de/);
+  assert.equal(last?.received, `EN ${last?.sent}`);
+  assert.ok(report.units.every((unit) => unit.sourceLanguage === "es" && unit.targetLanguage === "en"));
 });
 
 test("a page that opts out as a whole is left alone and says so, and Translate anyway works once", async () => {

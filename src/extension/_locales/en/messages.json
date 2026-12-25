@@ -151,6 +151,18 @@
     "message": "Using $1, the language you chose for this site.",
     "description": "Status line, $1 is a language name the user picked for this site"
   },
+  "popupCopyReport": {
+    "message": "Copy report",
+    "description": "Small text button in the popup that copies a translation report (what was sent to the engine and what came back) to the clipboard, for pasting into a bug report"
+  },
+  "popupReportCopied": {
+    "message": "Report copied with the last $1 blocks. Paste it into your bug report.",
+    "description": "Status line after Copy report, $1 is the number of text blocks in the report"
+  },
+  "popupReportFailed": {
+    "message": "Couldn't copy the report: $1",
+    "description": "Status line when Copy report could not write to the clipboard, $1 is the browser's error message"
+  },
   "popupNoTab": {
     "message": "No active tab.",
     "description": "Status line when the popup cannot find a tab to act on"

@@ -6,12 +6,14 @@ import { languageLabel, languageName, localize, t } from "../shared/i18n.ts";
 import { knownLanguageCodes } from "../shared/languages.ts";
 import type {
   ModelsListResponse,
+  PageReport,
   PageState,
   PageStatusResponse,
   ProgressEvent,
   RouteStatus
 } from "../shared/messages.ts";
 import { describeQuality } from "../shared/quality.ts";
+import { formatReport } from "../shared/report.ts";
 import { hostOf, loadSettings, saveSettings, type DisplayMode } from "../shared/settings.ts";
 import { sendUi } from "../shared/ui-client.ts";
 
@@ -32,6 +34,7 @@ const progressText = $<HTMLDivElement>("progress-text");
 const modeButtons = Array.from(document.querySelectorAll<HTMLButtonElement>(".mode"));
 const grantRow = $<HTMLDivElement>("grant-row");
 const grantButton = $<HTMLButtonElement>("grant");
+const reportButton = $<HTMLButtonElement>("copy-report");
 
 let tabId: number | null = null;
 let page: PageState | null = null;
@@ -83,6 +86,27 @@ function showPageOutcome(): boolean {
   else if (page.optedOut) setStatus(t("popupPageOptedOut"), "warn");
   else return false;
   return true;
+}
+
+// What was sent to the engine and what came back, for the reader to paste into an issue. Read from
+// the page's memory and written to the clipboard here; nothing is stored and nothing is sent.
+async function copyReport(): Promise<void> {
+  if (tabId === null) return;
+  try {
+    const report = await sendUi<PageReport | undefined>({ type: "glossa:page-report", tabId });
+    const text = formatReport(
+      {
+        version: api.runtime.getManifest().version,
+        browser: navigator.userAgent,
+        engine: chromeEngine ? "Chrome's built-in translator" : "Bergamot"
+      },
+      report
+    );
+    await navigator.clipboard.writeText(text);
+    setStatus(t("popupReportCopied", String(report?.units.length ?? 0)), "ok");
+  } catch (error) {
+    setStatus(t("popupReportFailed", error instanceof Error ? error.message : String(error)), "error");
+  }
 }
 
 function fillLanguages(select: HTMLSelectElement, codes: string[], selected: string | null, includeUnknown: boolean): void {
@@ -142,6 +166,8 @@ function render(): void {
   const source = sourceSelect.value || page?.detectedLanguage || "";
   const target = targetSelect.value;
   actionButton.classList.remove("secondary");
+  // Something to report once the page has been translated, or an attempt went wrong.
+  reportButton.hidden = !(page?.injected && (page.translated || page.lastError || page.notice));
 
   // Chrome's own packs do not come from Mozilla's hosts, so their permission does not matter then.
   grantRow.hidden = modelHostsGranted || chromeEngine;
@@ -597,6 +623,7 @@ async function init(): Promise<void> {
       void saveSettings({ displayMode: displayMode });
     });
   }
+  reportButton.addEventListener("click", () => void copyReport());
   // The request has to happen inside the click handler: both browsers refuse it otherwise.
   grantButton.addEventListener("click", () => {
     api.permissions.request({ origins: modelOrigins() }).then(

@@ -60,13 +60,6 @@ Added 2026-12-24 from the research pass in RESEARCH.md. Ids continue from G-59.
 
 ### P3
 
-- [ ] P3 — G-68 — Copy a translation report
-  Why: diagnosing #5 took the reporter a DevTools breakpoint in the content script to compare what was sent with what came back. A control that copies that comparison lets any reader attach the evidence to an issue. It keeps the "nothing leaves the device" promise, because the reader pastes it themselves.
-  Evidence: #5 ("I placed a breakpoint just before `controller.renderer.apply(...)`"). A grep of src for `clipboard`, `diagnos`, `copy report` and `bug report` found no such surface (2026-12-24).
-  Touches: src/content/content.ts (keep the last units' sent and received HTML in memory per tab, cleared on navigation), src/popup (a "Copy report" control and a toast), the six `_locales` message files.
-  Acceptance: after translating the es fixture, one click in the popup puts a text block on the clipboard and a toast says so. The block holds the Glossa version, browser, engine, route, display mode, and the HTML sent and received for the last 20 units. Nothing is written to storage and no request is made.
-  Complexity: M
-
 - [ ] P3 — G-69 — Bilingual YouTube captions
   Why: both open-source competitors already translate video subtitles (kiss-translator on YouTube since v2.0.0, 2025-10-14) and extended it this quarter. Immersive Translate's request for more video sites has been open since 2023. Captions are also text a reader cannot select and translate by hand.
   Evidence: immersive-translate #1179 (open since 2023-12-04, 18 thumbs-up); read-frog v1.58.0 (2026-11-05, Bilibili subtitles); kiss-translator v2.2.10 (2026-12-19, YouTube subtitle sentence splitting).

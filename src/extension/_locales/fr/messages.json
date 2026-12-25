@@ -113,6 +113,15 @@
   "popupRemembered": {
     "message": "Utilise $1, la langue que vous avez choisie pour ce site."
   },
+  "popupCopyReport": {
+    "message": "Copier le rapport"
+  },
+  "popupReportCopied": {
+    "message": "Rapport copié avec les $1 derniers blocs. Collez-le dans votre signalement."
+  },
+  "popupReportFailed": {
+    "message": "Impossible de copier le rapport : $1"
+  },
   "popupNoTab": {
     "message": "Aucun onglet actif."
   },

@@ -337,6 +337,9 @@ async function handleUiRequest(request: UiRequest): Promise<unknown> {
         targetLanguage: settings.targetLanguage
       });
     }
+    // The top frame's blocks only, and no injection: a page Glossa never ran on has nothing to report.
+    case "glossa:page-report":
+      return sendToTab(request.tabId, { type: "glossa:page-command", command: "report" });
     case "glossa:models:list":
       return engineCall({ type: "models-list" });
     case "glossa:models:install":

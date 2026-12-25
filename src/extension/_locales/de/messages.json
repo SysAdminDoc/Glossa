@@ -113,6 +113,15 @@
   "popupRemembered": {
     "message": "Verwendet $1, die Sprache, die du für diese Seite gewählt hast."
   },
+  "popupCopyReport": {
+    "message": "Bericht kopieren"
+  },
+  "popupReportCopied": {
+    "message": "Bericht mit den letzten $1 Blöcken kopiert. Füge ihn in deine Fehlermeldung ein."
+  },
+  "popupReportFailed": {
+    "message": "Der Bericht konnte nicht kopiert werden: $1"
+  },
   "popupNoTab": {
     "message": "Kein aktiver Tab."
   },

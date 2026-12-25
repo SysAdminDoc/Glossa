@@ -9,7 +9,9 @@ import type {
   DetectRequest,
   DetectResponse,
   PageCommand,
+  PageReport,
   PageState,
+  ReportUnit,
   RouteStatus,
   TranslateRequest,
   TranslateResponse
@@ -38,6 +40,8 @@ import {
 
 const INJECT_FLAG = "glossaInjected";
 const OBSERVER_DEBOUNCE_MS = 250;
+// Blocks a copied report carries, newest last. Enough to show a pattern without pasting a page.
+const REPORT_UNITS = 20;
 // Long enough that dragging a selection does not flash a button at every character.
 const SELECTION_DEBOUNCE_MS = 250;
 
@@ -84,6 +88,9 @@ interface Controller {
   // been translated. Kept current through storage changes rather than needing a reload.
   settings: Settings | null;
   selectionTimer: number | null;
+  // The last blocks sent to the engine and what came back, for the popup's "Copy report". Memory
+  // only, so a navigation clears it with the script.
+  recent: ReportUnit[];
 }
 
 function boot(): void {
@@ -124,7 +131,8 @@ function boot(): void {
     overridePageOptOut: false,
     routes: new Map(),
     settings: null,
-    selectionTimer: null
+    selectionTimer: null,
+    recent: []
   };
 
   api.runtime.onMessage.addListener((message: unknown, _sender, sendResponse: (value: unknown) => void) => {
@@ -161,8 +169,10 @@ function boot(): void {
   void watchSelection(controller);
 }
 
-async function handleCommand(controller: Controller, command: PageCommand): Promise<PageState> {
+async function handleCommand(controller: Controller, command: PageCommand): Promise<PageState | PageReport> {
   switch (command.command) {
+    case "report":
+      return { displayMode: controller.options?.displayMode ?? null, units: controller.recent };
     case "status":
       if (!controller.state.detectedLanguage) await detect(controller);
       return controller.state;
@@ -461,6 +471,10 @@ async function translateSegments(
       report(controller);
       return;
     }
+    request.fragments.forEach((sent, slot) => {
+      controller.recent.push({ sourceLanguage: source, targetLanguage: target, sent, received: response.fragments[slot] ?? "" });
+    });
+    controller.recent.splice(0, Math.max(0, controller.recent.length - REPORT_UNITS));
     let written = 0;
     withObserverPaused(controller, batch, () => {
       batch.forEach((segment, slot) => {

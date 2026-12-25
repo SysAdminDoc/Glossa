@@ -51,6 +51,7 @@ Glossa has no cloud engine in its code at all, so there's nothing to opt out of.
 - Follows content that arrives later, so infinite scroll and single-page apps get translated too. It notices revealed panels, text the page rewrites in place, shadow roots (closed ones too), and frames from the same site.
 - Handles a page written in more than one language. A quoted paragraph that declares its own `lang` is translated with that language's model, or left alone if you do not have it. Long paragraphs that declare nothing get their language checked one by one, so English posts on a Spanish forum don't go through the Spanish model.
 - Restores the original page without a reload.
+- Copies a translation report from the popup when something comes out wrong. It holds the last 20 blocks as they went to the engine and as they came back, plus your browser and setup, ready to paste into an issue. It goes nowhere unless you paste it.
 - Translates a selection from the context menu, and translates what you have typed into a text box from the same menu.
 - Per-site rules. Turn Glossa off for a host and it will not even look at its pages. List the languages you read and those pages are never offered.
 - Languages to always translate. Add one on the options page and a page in it is translated as it loads, on any site you haven't turned Glossa off for. It only acts when it's sure of the language.
