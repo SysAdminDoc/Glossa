@@ -72,6 +72,34 @@ test("blocks on screen are translated before blocks that are not", () => {
   scheduler.stop();
 });
 
+test("with the main content first, the article goes before visible menus and sidebars", () => {
+  observed.length = 0;
+  const blocks = ["nav", "intro", "body", "sidebar"].map((id) => block(id));
+  const article = new Set([blocks[1]!.element, blocks[2]!.element]);
+  const scheduler = createScheduler(blocks, (segment) => article.has((segment as { element: Element }).element));
+  // The navigation and the sidebar are on screen, the article starts below the fold.
+  deliver?.([
+    { target: blocks[0]!.element, isIntersecting: true },
+    { target: blocks[3]!.element, isIntersecting: true }
+  ]);
+  assert.deepEqual(ids(scheduler.next(2, 10_000) as never), ["intro", "body"]);
+  assert.deepEqual(ids(scheduler.next(5, 10_000) as never), ["nav", "sidebar"]);
+  scheduler.stop();
+});
+
+test("a short menu entry doesn't slip into the room an article block left in a batch", () => {
+  observed.length = 0;
+  const blocks = [block("nav", 10), block("intro", 100), block("body", 100)];
+  const article = new Set([blocks[1]!.element, blocks[2]!.element]);
+  const scheduler = createScheduler(blocks, (segment) => article.has((segment as { element: Element }).element));
+  deliver?.([{ target: blocks[0]!.element, isIntersecting: true }]);
+  // body doesn't fit after intro, and nav would, but it waits for the article.
+  assert.deepEqual(ids(scheduler.next(5, 150) as never), ["intro"]);
+  // With the article all handed out, the menu may share its last batch.
+  assert.deepEqual(ids(scheduler.next(5, 150) as never), ["body", "nav"]);
+  scheduler.stop();
+});
+
 test("scrolling re-orders what is left", () => {
   observed.length = 0;
   const blocks = ["a", "b", "c", "d"].map((id) => block(id));

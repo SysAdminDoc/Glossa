@@ -18,6 +18,7 @@ import type {
 } from "../shared/messages.ts";
 import { buildSample } from "./detect-sample.ts";
 import { OutputCache } from "./output-cache.ts";
+import { findMainContent } from "./main-content.ts";
 import { batchLimit, createScheduler, whenVisible } from "./scheduler.ts";
 import { plainText, Renderer, type RenderOptions } from "./renderer.ts";
 import {
@@ -30,6 +31,7 @@ import {
   attributeMarker,
   attributeSegment,
   rootOptedOut,
+  segmentElement,
   type Segment,
   type SegmentOptions
 } from "./segmenter.ts";
@@ -78,6 +80,9 @@ interface Controller {
   // From the user's settings, carried on the translate command: the engine never sees the content of
   // an editable field unless this is off.
   skipFormFields: boolean;
+  // The page's article, found once per run when the setting asks for it, so its blocks are sent
+  // before the menus and sidebars around it. Null translates in plain visible-first order.
+  mainContent: Element | null;
   // The reader chose "Translate anyway" for this run on a page that opts out as a whole. A restore
   // or the next plain Translate drops it again.
   overridePageOptOut: boolean;
@@ -128,6 +133,7 @@ function boot(): void {
     source: null,
     target: null,
     skipFormFields: true,
+    mainContent: null,
     overridePageOptOut: false,
     routes: new Map(),
     settings: null,
@@ -263,6 +269,7 @@ async function translatePage(
   controller.source = source;
   controller.target = command.targetLanguage;
   controller.skipFormFields = command.skipFormFields;
+  controller.mainContent = command.mainContentFirst ? findMainContent(document) : null;
   controller.overridePageOptOut = command.overridePageOptOut === true;
   controller.state.lastError = null;
   controller.state.notice = null;
@@ -431,7 +438,14 @@ async function translateSegments(
     for (const segment of fresh) controller.renderer.markPending(segment);
   });
 
-  const scheduler = createScheduler(fresh);
+  const main = controller.mainContent;
+  const inMain = main
+    ? (segment: Segment): boolean => {
+        const element = segmentElement(segment);
+        return element !== null && main.contains(element);
+      }
+    : undefined;
+  const scheduler = createScheduler(fresh, inMain);
   for (let sent = 0; ; sent++) {
     // A tab in the background is not worth the engine's time, and holding it there keeps the models
     // in memory for a reader who is not reading.

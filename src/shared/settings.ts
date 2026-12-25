@@ -32,6 +32,8 @@ export interface Settings {
   autoTranslate: boolean;
   // Never translate inside form fields, even when a rule matches.
   skipFormFields: boolean;
+  // Translate the page's article before its menus and sidebars. Only the order changes.
+  mainContentFirst: boolean;
   // Refresh the model catalog at most this often. The catalog is the only periodic network call.
   catalogRefreshHours: number;
   // A source language the user picked by hand for a host, remembered so they do not pick it again
@@ -72,6 +74,7 @@ export function defaultSettings(uiLanguage?: string): Settings {
     alwaysTranslateLanguages: [],
     autoTranslate: true,
     skipFormFields: true,
+    mainContentFirst: true,
     catalogRefreshHours: 24,
     sourceLanguages: {},
     experimentalModels: false,
@@ -111,6 +114,7 @@ export function mergeSettings(stored: unknown, uiLanguage?: string): Settings {
   if (typeof input.selectionPopup === "boolean") out.selectionPopup = input.selectionPopup;
   if (typeof input.autoTranslate === "boolean") out.autoTranslate = input.autoTranslate;
   if (typeof input.skipFormFields === "boolean") out.skipFormFields = input.skipFormFields;
+  if (typeof input.mainContentFirst === "boolean") out.mainContentFirst = input.mainContentFirst;
   if (typeof input.experimentalModels === "boolean") out.experimentalModels = input.experimentalModels;
   if (input.engine === "bergamot" || input.engine === "chrome" || input.engine === "libretranslate") out.engine = input.engine;
   // Whatever is stored goes through the same check as what is typed: an imported settings blob

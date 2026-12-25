@@ -242,6 +242,9 @@
   "popupAutoDeclined": {
     "message": "自动翻译已关闭。你可以随时在设置中重新开启。"
   },
+  "optionsMainFirst": {
+    "message": "先翻译正文，再翻译菜单和侧边栏"
+  },
   "popupNoTab": {
     "message": "没有活动标签页。"
   },

@@ -52,6 +52,8 @@ export type PageCommand =
       displayMode: DisplayMode;
       showOriginalOnHover: boolean;
       skipFormFields: boolean;
+      // Send the page's main content before its menus and sidebars.
+      mainContentFirst?: boolean;
       sourceLanguage?: string;
       // "Translate anyway" on a page that opts out as a whole. Good for this one run only.
       overridePageOptOut?: boolean;

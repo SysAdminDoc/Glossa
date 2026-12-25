@@ -27,12 +27,16 @@ export function batchLimit(index: number): { items: number; chars: number } {
 
 export interface Scheduler {
   readonly size: number;
-  // The next batch, visible blocks first, bounded by count and by characters.
+  // The next batch, visible blocks first (after the main content, when asked), bounded by count
+  // and by characters.
   next(maxItems: number, maxChars: number): Segment[];
   stop(): void;
 }
 
-export function createScheduler(segments: Segment[]): Scheduler {
+// With `inMain`, the page's main content goes first, on screen and off, and the menus and sidebars
+// around it after: the article is what the reader came for, and its blocks below the fold are worth
+// more than a navigation bar that happens to be in view.
+export function createScheduler(segments: Segment[], inMain?: (segment: Segment) => boolean): Scheduler {
   const waiting = new Set<Segment>(segments);
   const visible = new Set<Segment>();
   const byElement = new Map<Element, Segment[]>();
@@ -43,6 +47,9 @@ export function createScheduler(segments: Segment[]): Scheduler {
     if (list) list.push(segment);
     else byElement.set(element, [segment]);
   }
+
+  // Blocks of the main content not yet handed out.
+  let mainRemaining = inMain ? segments.filter(inMain).length : 0;
 
   let observer: IntersectionObserver | null = null;
   if (typeof IntersectionObserver === "function") {
@@ -62,14 +69,23 @@ export function createScheduler(segments: Segment[]): Scheduler {
     for (const element of byElement.keys()) observer.observe(element);
   }
 
-  function take(from: Set<Segment>, batch: Segment[], budget: { chars: number }, maxItems: number, maxChars: number): void {
+  function take(
+    from: Set<Segment>,
+    batch: Segment[],
+    budget: { chars: number },
+    maxItems: number,
+    maxChars: number,
+    only?: (segment: Segment) => boolean
+  ): void {
     for (const segment of from) {
       if (batch.length >= maxItems) return;
+      if (only && !only(segment)) continue;
       const length = segmentLength(segment);
       if (batch.length > 0 && budget.chars + length > maxChars) return;
       batch.push(segment);
       budget.chars += length;
       from.delete(segment);
+      if (inMain?.(segment)) mainRemaining--;
     }
   }
 
@@ -80,6 +96,13 @@ export function createScheduler(segments: Segment[]): Scheduler {
     next(maxItems: number, maxChars: number): Segment[] {
       const batch: Segment[] = [];
       const budget = { chars: 0 };
+      if (inMain) {
+        take(visible, batch, budget, maxItems, maxChars, inMain);
+        take(waiting, batch, budget, maxItems, maxChars, inMain);
+        // While any of the article is still to go, the menus and sidebars wait, even the short ones
+        // that would fit in what this batch has left.
+        if (mainRemaining > 0) return batch;
+      }
       take(visible, batch, budget, maxItems, maxChars);
       take(waiting, batch, budget, maxItems, maxChars);
       return batch;
@@ -89,6 +112,7 @@ export function createScheduler(segments: Segment[]): Scheduler {
       observer = null;
       waiting.clear();
       visible.clear();
+      mainRemaining = 0;
     }
   };
 }

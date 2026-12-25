@@ -185,6 +185,7 @@ async function translatePage(
     displayMode: settings.displayMode,
     showOriginalOnHover: settings.showOriginalOnHover,
     skipFormFields: settings.skipFormFields,
+    mainContentFirst: settings.mainContentFirst,
     ...(sourceOverride ? { sourceLanguage: sourceOverride } : {}),
     ...(overridePageOptOut ? { overridePageOptOut: true } : {})
   };

@@ -242,6 +242,9 @@
   "popupAutoDeclined": {
     "message": "自動翻訳をオフにしました。設定からいつでもオンに戻せます。"
   },
+  "optionsMainFirst": {
+    "message": "本文を先に翻訳し、メニューやサイドバーは後にする"
+  },
   "popupNoTab": {
     "message": "アクティブなタブがありません。"
   },

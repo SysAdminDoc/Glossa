@@ -323,6 +323,10 @@
     "message": "Automatic translation is off. You can switch it back on in Settings.",
     "description": "Status line after declining automatic translation"
   },
+  "optionsMainFirst": {
+    "message": "Translate the article first, then menus and sidebars",
+    "description": "Options switch: send the page's article to the engine before its menus and sidebars"
+  },
   "popupNoTab": {
     "message": "No active tab.",
     "description": "Status line when the popup cannot find a tab to act on"

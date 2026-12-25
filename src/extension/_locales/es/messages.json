@@ -242,6 +242,9 @@
   "popupAutoDeclined": {
     "message": "La traducción automática está desactivada. Puedes volver a activarla en Ajustes."
   },
+  "optionsMainFirst": {
+    "message": "Traducir primero el artículo y después los menús y las barras laterales"
+  },
   "popupNoTab": {
     "message": "No hay ninguna pestaña activa."
   },

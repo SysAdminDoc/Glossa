@@ -387,6 +387,9 @@ async function init(): Promise<void> {
   const skipFields = $<HTMLInputElement>("skip-form-fields");
   skipFields.checked = settings.skipFormFields;
   skipFields.addEventListener("change", () => void persist({ skipFormFields: skipFields.checked }));
+  const mainFirst = $<HTMLInputElement>("main-first");
+  mainFirst.checked = settings.mainContentFirst;
+  mainFirst.addEventListener("change", () => void persist({ mainContentFirst: mainFirst.checked }));
 
   const selectionPopup = $<HTMLInputElement>("selection-popup");
   selectionPopup.checked = settings.selectionPopup;

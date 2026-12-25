@@ -242,6 +242,9 @@
   "popupAutoDeclined": {
     "message": "Die automatische Übersetzung ist aus. Du kannst sie in den Einstellungen wieder einschalten."
   },
+  "optionsMainFirst": {
+    "message": "Zuerst den Artikel übersetzen, danach Menüs und Seitenleisten"
+  },
   "popupNoTab": {
     "message": "Kein aktiver Tab."
   },
