@@ -291,6 +291,38 @@
     "message": "Glossa wasn't allowed to read files from $1, so it can't open this PDF.",
     "description": "Popup error when the permission to read the PDF's site was refused; $1 is the host"
   },
+  "optionsAutoTranslate": {
+    "message": "Translate every page in a language you don't read as it loads",
+    "description": "Switch in the options page that turns automatic translation of every foreign page on or off"
+  },
+  "optionsAlwaysOnly": {
+    "message": "With that off, only pages in these languages translate themselves:",
+    "description": "Label over the list of languages that translate themselves when the automatic switch is off"
+  },
+  "popupAutoExplanation": {
+    "message": "Glossa can translate pages in other languages as they open, with no button to press. To tell a page's language it needs access to all sites.",
+    "description": "Popup notice offering automatic translation, shown until access to all sites is granted"
+  },
+  "popupAutoAllow": {
+    "message": "Translate pages automatically",
+    "description": "Button that asks for access to all sites so pages translate themselves"
+  },
+  "popupAutoOn": {
+    "message": "Done. Pages in other languages now translate themselves as they open.",
+    "description": "Status line after access to all sites was granted"
+  },
+  "popupAutoNoAccess": {
+    "message": "Without access to all sites, pages are translated only when you ask.",
+    "description": "Status line when the user declined access to all sites"
+  },
+  "popupAutoDecline": {
+    "message": "No thanks",
+    "description": "Link under the automatic translation offer that switches the feature off"
+  },
+  "popupAutoDeclined": {
+    "message": "Automatic translation is off. You can switch it back on in Settings.",
+    "description": "Status line after declining automatic translation"
+  },
   "popupNoTab": {
     "message": "No active tab.",
     "description": "Status line when the popup cannot find a tab to act on"
@@ -812,11 +844,11 @@
     "description": "Popup status after show original; $1 is a number of blocks"
   },
   "optionsAlwaysSection": {
-    "message": "Languages to always translate",
+    "message": "Automatic translation",
     "description": "Section heading"
   },
   "optionsAlwaysHint": {
-    "message": "A page in one of these languages is translated as it loads, on any site without a \"Never\" rule. Telling a page's language means reading it, so adding one asks for access to all sites. The reading happens on this device and nothing leaves it.",
+    "message": "Works on any site without a \"Never\" rule. Telling a page's language means reading it, so this needs access to all sites. The reading happens on this device and nothing leaves it.",
     "description": "Under the heading; the quoted word is the rule option optionsRuleNever"
   },
   "optionsSelectAlwaysLanguage": {
@@ -824,7 +856,7 @@
     "description": "Accessible name of the languages-to-always-translate select"
   },
   "optionsAlwaysWaiting": {
-    "message": "Glossa has no access to all sites, so these languages are not translated on their own yet.",
+    "message": "Glossa has no access to all sites yet, so pages aren't translated on their own.",
     "description": "Shown under the list when the all-sites permission is missing"
   },
   "optionsAlwaysAllow": {
@@ -832,7 +864,7 @@
     "description": "Button next to the line above; asks for the all-sites permission"
   },
   "optionsAlwaysNoAccessToast": {
-    "message": "Without access to all sites, pages are not translated by language on their own",
+    "message": "Without access to all sites, pages aren't translated on their own",
     "description": "Toast after the all-sites permission was declined"
   }
 }

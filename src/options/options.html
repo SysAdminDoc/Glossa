@@ -62,13 +62,15 @@
       </section>
 
       <section class="panel">
-        <h2 data-i18n="optionsAlwaysSection">Languages to always translate</h2>
-        <p class="hint" data-i18n="optionsAlwaysHint">A page in one of these languages is translated as it loads, on any site without a "Never" rule. Telling a page's language means reading it, so adding one asks for access to all sites. The reading happens on this device and nothing leaves it.</p>
-        <div class="chips" id="always-chips"></div>
+        <h2 data-i18n="optionsAlwaysSection">Automatic translation</h2>
+        <label class="check"><input type="checkbox" id="auto-translate" /> <span data-i18n="optionsAutoTranslate">Translate every page in a language you don't read as it loads</span></label>
+        <p class="hint" data-i18n="optionsAlwaysHint">Works on any site without a "Never" rule. Telling a page's language means reading it, so this needs access to all sites. The reading happens on this device and nothing leaves it.</p>
         <p class="hint warn" id="always-waiting" role="status" hidden>
-          <span data-i18n="optionsAlwaysWaiting">Glossa has no access to all sites, so these languages are not translated on their own yet.</span>
+          <span data-i18n="optionsAlwaysWaiting">Glossa has no access to all sites yet, so pages aren't translated on their own.</span>
           <button type="button" class="btn small" id="always-allow" data-i18n="optionsAlwaysAllow">Allow access</button>
         </p>
+        <p class="hint" data-i18n="optionsAlwaysOnly">With that off, only pages in these languages translate themselves:</p>
+        <div class="chips" id="always-chips"></div>
         <div class="inline-form">
           <select id="always-add" aria-label="Language to always translate" data-i18n-attr="aria-label=optionsSelectAlwaysLanguage"></select>
           <button type="button" class="btn" id="always-add-btn" data-i18n="optionsAdd">Add</button>

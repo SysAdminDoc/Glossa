@@ -218,6 +218,30 @@
   "popupPdfNoAccess": {
     "message": "Glossa durfte keine Dateien von $1 lesen und kann dieses PDF daher nicht öffnen."
   },
+  "optionsAutoTranslate": {
+    "message": "Jede Seite in einer Sprache, die du nicht liest, beim Laden übersetzen"
+  },
+  "optionsAlwaysOnly": {
+    "message": "Ist das aus, übersetzen sich nur Seiten in diesen Sprachen von selbst:"
+  },
+  "popupAutoExplanation": {
+    "message": "Glossa kann Seiten in anderen Sprachen beim Öffnen übersetzen, ganz ohne Knopfdruck. Um die Sprache einer Seite zu erkennen, braucht es Zugriff auf alle Websites."
+  },
+  "popupAutoAllow": {
+    "message": "Seiten automatisch übersetzen"
+  },
+  "popupAutoOn": {
+    "message": "Fertig. Seiten in anderen Sprachen übersetzen sich jetzt beim Öffnen von selbst."
+  },
+  "popupAutoNoAccess": {
+    "message": "Ohne Zugriff auf alle Websites werden Seiten nur übersetzt, wenn du darum bittest."
+  },
+  "popupAutoDecline": {
+    "message": "Nein, danke"
+  },
+  "popupAutoDeclined": {
+    "message": "Die automatische Übersetzung ist aus. Du kannst sie in den Einstellungen wieder einschalten."
+  },
   "popupNoTab": {
     "message": "Kein aktiver Tab."
   },
@@ -618,11 +642,11 @@
     "message": "Originalseite wiederhergestellt. Blöcke, die die Seite nach der Übersetzung selbst geändert hat, bleiben, wie sie sind ($1)."
   },
   "optionsAlwaysSection": {
-    "message": "Sprachen, die immer übersetzt werden",
+    "message": "Automatische Übersetzung",
     "description": "Section heading"
   },
   "optionsAlwaysHint": {
-    "message": "Eine Seite in einer dieser Sprachen wird beim Laden übersetzt, auf jeder Website ohne die Regel „Nie“. Um die Sprache einer Seite zu erkennen, muss Glossa sie lesen, deshalb wird beim Hinzufügen nach dem Zugriff auf alle Websites gefragt. Gelesen wird auf diesem Gerät, und nichts verlässt es.",
+    "message": "Gilt auf jeder Website ohne die Regel „Nie“. Um die Sprache einer Seite zu erkennen, muss Glossa sie lesen, deshalb braucht das Zugriff auf alle Websites. Gelesen wird auf diesem Gerät, und nichts verlässt es.",
     "description": "Under the heading; the quoted word is the rule option optionsRuleNever"
   },
   "optionsSelectAlwaysLanguage": {
@@ -630,7 +654,7 @@
     "description": "Accessible name of the languages-to-always-translate select"
   },
   "optionsAlwaysWaiting": {
-    "message": "Glossa hat keinen Zugriff auf alle Websites, deshalb werden diese Sprachen noch nicht von selbst übersetzt.",
+    "message": "Glossa hat noch keinen Zugriff auf alle Websites, deshalb werden Seiten nicht von selbst übersetzt.",
     "description": "Shown under the list when the all-sites permission is missing"
   },
   "optionsAlwaysAllow": {
@@ -638,7 +662,7 @@
     "description": "Button next to the line above; asks for the all-sites permission"
   },
   "optionsAlwaysNoAccessToast": {
-    "message": "Ohne Zugriff auf alle Websites werden Seiten nicht von selbst nach Sprache übersetzt",
+    "message": "Ohne Zugriff auf alle Websites werden Seiten nicht von selbst übersetzt",
     "description": "Toast after the all-sites permission was declined"
   }
 }

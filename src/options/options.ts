@@ -163,11 +163,13 @@ function renderAlways(): void {
     chip.append(remove);
     chips.append(chip);
   }
+  $<HTMLInputElement>("auto-translate").checked = settings.autoTranslate;
   const waiting = $("always-waiting");
+  const wanted = (): boolean => settings.autoTranslate || settings.alwaysTranslateLanguages.length > 0;
   waiting.hidden = true;
-  if (settings.alwaysTranslateLanguages.length === 0) return;
+  if (!wanted()) return;
   void allSitesAllowed().then((allowed) => {
-    waiting.hidden = allowed || settings.alwaysTranslateLanguages.length === 0;
+    waiting.hidden = allowed || !wanted();
   });
 }
 
@@ -429,6 +431,15 @@ async function init(): Promise<void> {
     });
   });
   $("always-allow").addEventListener("click", () => armAlways(requestAllSites()));
+  $<HTMLInputElement>("auto-translate").addEventListener("change", (event) => {
+    const on = (event.target as HTMLInputElement).checked;
+    // Asked before the save, while the click still counts as the user's gesture.
+    const asked = on ? requestAllSites() : null;
+    void persist({ autoTranslate: on }).then(() => {
+      renderAlways();
+      if (asked) armAlways(asked);
+    });
+  });
   renderAlways();
 
   // The browser words the durations, in the interface language and with its own plurals. Firefox

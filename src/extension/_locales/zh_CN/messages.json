@@ -218,6 +218,30 @@
   "popupPdfNoAccess": {
     "message": "Glossa 未获准读取 $1 的文件，因此无法打开此 PDF。"
   },
+  "optionsAutoTranslate": {
+    "message": "加载时翻译所有你不懂的语言的页面"
+  },
+  "optionsAlwaysOnly": {
+    "message": "关闭后，只有以下语言的页面会自动翻译："
+  },
+  "popupAutoExplanation": {
+    "message": "Glossa 可以在打开其他语言的页面时自动翻译，无需按任何按钮。判断页面语言需要访问所有网站的权限。"
+  },
+  "popupAutoAllow": {
+    "message": "自动翻译页面"
+  },
+  "popupAutoOn": {
+    "message": "完成。其他语言的页面现在会在打开时自动翻译。"
+  },
+  "popupAutoNoAccess": {
+    "message": "没有所有网站的访问权限时，页面只会在你要求时翻译。"
+  },
+  "popupAutoDecline": {
+    "message": "不用了"
+  },
+  "popupAutoDeclined": {
+    "message": "自动翻译已关闭。你可以随时在设置中重新开启。"
+  },
   "popupNoTab": {
     "message": "没有活动标签页。"
   },
@@ -618,11 +642,11 @@
     "message": "已还原原始页面。翻译后被页面自身修改过的段落保持现状（$1 个）。"
   },
   "optionsAlwaysSection": {
-    "message": "总是翻译的语言",
+    "message": "自动翻译",
     "description": "Section heading"
   },
   "optionsAlwaysHint": {
-    "message": "这些语言的页面会在加载时自动翻译，设为“从不”的网站除外。判断页面语言需要读取页面，因此添加语言时会请求访问所有网站的权限。读取在本机完成，任何内容都不会离开本机。",
+    "message": "适用于所有未设为“从不”的网站。判断页面语言需要读取页面，因此需要访问所有网站的权限。读取在本机完成，任何内容都不会离开本机。",
     "description": "Under the heading; the quoted word is the rule option optionsRuleNever"
   },
   "optionsSelectAlwaysLanguage": {
@@ -630,7 +654,7 @@
     "description": "Accessible name of the languages-to-always-translate select"
   },
   "optionsAlwaysWaiting": {
-    "message": "Glossa 没有访问所有网站的权限，因此这些语言暂时不会自动翻译。",
+    "message": "Glossa 还没有访问所有网站的权限，因此页面不会自动翻译。",
     "description": "Shown under the list when the all-sites permission is missing"
   },
   "optionsAlwaysAllow": {
@@ -638,7 +662,7 @@
     "description": "Button next to the line above; asks for the all-sites permission"
   },
   "optionsAlwaysNoAccessToast": {
-    "message": "没有所有网站的访问权限，页面无法按语言自动翻译",
+    "message": "没有所有网站的访问权限，页面不会自动翻译",
     "description": "Toast after the all-sites permission was declined"
   }
 }

@@ -711,6 +711,32 @@ async function init(): Promise<void> {
     );
   });
 
+  // Automatic translation is on by default, but it can't fire until all sites are allowed, and only
+  // a click can allow them. One click here, once: the background then gives this page the look every
+  // page that loads gets. "No thanks" switches it off so the offer stops coming back.
+  const autoRow = $("auto-row");
+  if (settings.autoTranslate && engineSupported) {
+    api.permissions.contains({ origins: ["<all_urls>"] }).then(
+      (allowed) => {
+        autoRow.hidden = allowed;
+      },
+      () => undefined
+    );
+  }
+  $("auto-allow").addEventListener("click", () => {
+    api.permissions.request({ origins: ["<all_urls>"] }).then(
+      (granted) => {
+        autoRow.hidden = granted;
+        setStatus(t(granted ? "popupAutoOn" : "popupAutoNoAccess"), granted ? "ok" : "warn");
+      },
+      (error: unknown) => setStatus(error instanceof Error ? error.message : String(error), "error")
+    );
+  });
+  $("auto-decline").addEventListener("click", () => {
+    autoRow.hidden = true;
+    void saveSettings({ autoTranslate: false }).then(() => setStatus(t("popupAutoDeclined")));
+  });
+
   actionButton.addEventListener("click", () => {
     if (pdfUrl) openPdfReader(pdfUrl);
     else void onAction();

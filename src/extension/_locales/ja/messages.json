@@ -218,6 +218,30 @@
   "popupPdfNoAccess": {
     "message": "$1 のファイルを読む許可がないため、この PDF を開けません。"
   },
+  "optionsAutoTranslate": {
+    "message": "読めない言語のページを読み込み時にすべて翻訳する"
+  },
+  "optionsAlwaysOnly": {
+    "message": "オフの場合は、次の言語のページだけが自動で翻訳されます:"
+  },
+  "popupAutoExplanation": {
+    "message": "Glossa は他の言語のページを開いたときに、ボタンを押さなくても翻訳できます。ページの言語を判定するには、すべてのサイトへのアクセス許可が必要です。"
+  },
+  "popupAutoAllow": {
+    "message": "ページを自動で翻訳"
+  },
+  "popupAutoOn": {
+    "message": "完了しました。他の言語のページは開くと自動で翻訳されます。"
+  },
+  "popupAutoNoAccess": {
+    "message": "すべてのサイトへのアクセスがない場合、ページは指示したときだけ翻訳されます。"
+  },
+  "popupAutoDecline": {
+    "message": "使わない"
+  },
+  "popupAutoDeclined": {
+    "message": "自動翻訳をオフにしました。設定からいつでもオンに戻せます。"
+  },
   "popupNoTab": {
     "message": "アクティブなタブがありません。"
   },
@@ -618,11 +642,11 @@
     "message": "元のページに戻しました。翻訳後にページ自身が書き換えたブロックはそのままです（$1 個）。"
   },
   "optionsAlwaysSection": {
-    "message": "常に翻訳する言語",
+    "message": "自動翻訳",
     "description": "Section heading"
   },
   "optionsAlwaysHint": {
-    "message": "これらの言語のページは、「翻訳しない」に設定したサイトを除き、読み込まれると自動で翻訳されます。ページの言語を判定するにはページを読む必要があるため、言語を追加するとすべてのサイトへのアクセス許可を求めます。読み取りはこの端末内で行われ、何も外部に送信されません。",
+    "message": "「翻訳しない」に設定したサイトを除き、すべてのサイトで動作します。ページの言語を判定するにはページを読む必要があるため、すべてのサイトへのアクセス許可が必要です。読み取りはこの端末内で行われ、何も外部に送信されません。",
     "description": "Under the heading; the quoted word is the rule option optionsRuleNever"
   },
   "optionsSelectAlwaysLanguage": {
@@ -630,7 +654,7 @@
     "description": "Accessible name of the languages-to-always-translate select"
   },
   "optionsAlwaysWaiting": {
-    "message": "Glossa にはすべてのサイトへのアクセス許可がないため、これらの言語はまだ自動では翻訳されません。",
+    "message": "Glossa にはまだすべてのサイトへのアクセス許可がないため、ページは自動では翻訳されません。",
     "description": "Shown under the list when the all-sites permission is missing"
   },
   "optionsAlwaysAllow": {
@@ -638,7 +662,7 @@
     "description": "Button next to the line above; asks for the all-sites permission"
   },
   "optionsAlwaysNoAccessToast": {
-    "message": "すべてのサイトへのアクセスがないと、言語による自動翻訳はできません",
+    "message": "すべてのサイトへのアクセスがないと、ページは自動では翻訳されません",
     "description": "Toast after the all-sites permission was declined"
   }
 }

@@ -218,6 +218,30 @@
   "popupPdfNoAccess": {
     "message": "Glossa no tiene permiso para leer archivos de $1, así que no puede abrir este PDF."
   },
+  "optionsAutoTranslate": {
+    "message": "Traducir al cargarse cada página en un idioma que no lees"
+  },
+  "optionsAlwaysOnly": {
+    "message": "Si está desactivado, solo se traducen solas las páginas en estos idiomas:"
+  },
+  "popupAutoExplanation": {
+    "message": "Glossa puede traducir las páginas en otros idiomas al abrirlas, sin pulsar nada. Para saber el idioma de una página necesita acceso a todos los sitios."
+  },
+  "popupAutoAllow": {
+    "message": "Traducir páginas automáticamente"
+  },
+  "popupAutoOn": {
+    "message": "Listo. Las páginas en otros idiomas ahora se traducen solas al abrirlas."
+  },
+  "popupAutoNoAccess": {
+    "message": "Sin acceso a todos los sitios, las páginas solo se traducen cuando lo pides."
+  },
+  "popupAutoDecline": {
+    "message": "No, gracias"
+  },
+  "popupAutoDeclined": {
+    "message": "La traducción automática está desactivada. Puedes volver a activarla en Ajustes."
+  },
   "popupNoTab": {
     "message": "No hay ninguna pestaña activa."
   },
@@ -618,11 +642,11 @@
     "message": "Se restauró la página original. Los bloques que la propia página cambió después de traducirlos se quedan como están ($1)."
   },
   "optionsAlwaysSection": {
-    "message": "Idiomas que se traducen siempre",
+    "message": "Traducción automática",
     "description": "Section heading"
   },
   "optionsAlwaysHint": {
-    "message": "Una página en uno de estos idiomas se traduce al cargarse, en cualquier sitio sin la regla «Nunca». Para saber el idioma de una página hay que leerla, así que al añadir uno se pide acceso a todos los sitios. La lectura se hace en este dispositivo y nada sale de él.",
+    "message": "Funciona en cualquier sitio sin la regla «Nunca». Para saber el idioma de una página hay que leerla, así que esto necesita acceso a todos los sitios. La lectura se hace en este dispositivo y nada sale de él.",
     "description": "Under the heading; the quoted word is the rule option optionsRuleNever"
   },
   "optionsSelectAlwaysLanguage": {
@@ -630,7 +654,7 @@
     "description": "Accessible name of the languages-to-always-translate select"
   },
   "optionsAlwaysWaiting": {
-    "message": "Glossa no tiene acceso a todos los sitios, así que estos idiomas todavía no se traducen por su cuenta.",
+    "message": "Glossa todavía no tiene acceso a todos los sitios, así que las páginas no se traducen por su cuenta.",
     "description": "Shown under the list when the all-sites permission is missing"
   },
   "optionsAlwaysAllow": {
@@ -638,7 +662,7 @@
     "description": "Button next to the line above; asks for the all-sites permission"
   },
   "optionsAlwaysNoAccessToast": {
-    "message": "Sin acceso a todos los sitios, las páginas no se traducen por idioma por su cuenta",
+    "message": "Sin acceso a todos los sitios, las páginas no se traducen por su cuenta",
     "description": "Toast after the all-sites permission was declined"
   }
 }

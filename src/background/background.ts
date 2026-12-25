@@ -14,11 +14,12 @@ import {
   type PageCommand,
   type PageState,
   type PageStatusResponse,
+  type RouteStatus,
   type TranslateRequest,
   type TranslateResponse,
   type UiRequest
 } from "../shared/messages.ts";
-import { activeEngine, autoTranslateTrigger, blockedReason, catalogMaxAgeMs, hostOf, isAlwaysTranslated, loadSettings } from "../shared/settings.ts";
+import { activeEngine, autoTranslateTrigger, blockedReason, catalogMaxAgeMs, hostOf, isAlwaysTranslated, loadSettings, translatesEveryPage } from "../shared/settings.ts";
 import { languageName, t } from "../shared/i18n.ts";
 import { EngineHost } from "../engine/engine-host.ts";
 import { CHROME_NEEDS_DOWNLOAD, CHROME_PACK_UNDELIVERED, CHROME_TOO_LONG, CHROME_UNAVAILABLE } from "../engine/chrome-translator.ts";
@@ -415,9 +416,12 @@ async function updateBadge(tabId: number, state: PageState): Promise<void> {
 // ---- automatic translation ----
 
 // A host with an "always" rule translates itself on load, and so does a page in a language the user
-// asked to always translate (#3). Reading that page needs a host permission for it, which is
-// optional and granted from the options page, so nothing happens on a site the user has not opted
-// into. Detection runs first, so a page in a language they read is left alone.
+// asked to always translate (#3), and, with automatic translation on, any page in a language they
+// don't read. Reading that page needs a host permission for it, which is optional and granted from
+// the options page or the popup, so nothing happens on a site the user has not opted into. Detection
+// runs first, so a page in a language they read is left alone.
+const ALL_SITES = { origins: ["<all_urls>"] };
+
 async function maybeAutoTranslate(tabId: number, url: string | null): Promise<void> {
   if (!url || !/^https?:/.test(url)) return;
   const settings = await loadSettings();
@@ -451,7 +455,16 @@ async function maybeAutoTranslate(tabId: number, url: string | null): Promise<vo
     }
     if (!page?.injected) return;
     const language = page.confident ? page.detectedLanguage : (source ?? null);
-    if (!isAlwaysTranslated(settings, language, true)) return;
+    if (!isAlwaysTranslated(settings, language, true)) {
+      if (!language || !translatesEveryPage(settings, language, true)) return;
+      // Every page means the all-sites grant the switch asks for. A site allowed one at a time
+      // for an "always" rule doesn't turn this on.
+      if (!(await api.permissions.contains(ALL_SITES).catch(() => false))) return;
+      // A language no model reaches stays as it is, quietly, rather than ending in an error on a
+      // page nobody asked to translate.
+      const route = await engineCall<RouteStatus>({ type: "route-status", sourceLanguage: language, targetLanguage: settings.targetLanguage }).catch(() => null);
+      if (!route?.hops) return;
+    }
     // A detection that sure needs no help, and each frame keeps its own.
     if (page.confident) source = undefined;
   }
@@ -463,6 +476,15 @@ async function maybeAutoTranslate(tabId: number, url: string | null): Promise<vo
 api.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
   if (changeInfo.status !== "complete") return;
   void maybeAutoTranslate(tabId, tab.url ?? null).catch(() => undefined);
+});
+// The moment all sites are allowed, from the popup or the options page, the page in front gets the
+// look a page that just loaded gets, so the reader doesn't have to reload it to see it translated.
+api.permissions.onAdded.addListener((added) => {
+  if (!added.origins?.includes("<all_urls>")) return;
+  void api.tabs
+    .query({ active: true, lastFocusedWindow: true })
+    .then(([tab]) => (tab?.id === undefined ? undefined : maybeAutoTranslate(tab.id, tab.url ?? null)))
+    .catch(() => undefined);
 });
 
 // ---- context menus ----

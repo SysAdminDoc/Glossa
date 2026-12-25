@@ -29,6 +29,11 @@
         <p class="grant-text" id="grant-text" data-i18n="popupGrantExplanation">Glossa needs permission to reach Mozilla's model hosts before it can download a language.</p>
         <button type="button" class="btn" id="grant" data-i18n="popupGrantButton">Allow model downloads</button>
       </div>
+      <div class="row grant" id="auto-row" hidden>
+        <p class="grant-text" data-i18n="popupAutoExplanation">Glossa can translate pages in other languages as they open, with no button to press. To tell a page's language it needs access to all sites.</p>
+        <button type="button" class="btn" id="auto-allow" data-i18n="popupAutoAllow">Translate pages automatically</button>
+        <button type="button" class="link-button" id="auto-decline" data-i18n="popupAutoDecline">No thanks</button>
+      </div>
       <button type="button" class="primary" id="action" disabled data-i18n="popupChecking">Checking page…</button>
       <div class="progress" id="progress" hidden>
         <div class="bar" id="progress-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-labelledby="progress-text">

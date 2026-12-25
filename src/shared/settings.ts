@@ -26,6 +26,10 @@ export interface Settings {
   // Languages whose pages translate themselves as they load, on any site (#3). Like an "always"
   // rule, it needs the optional all-sites permission to fire, and a "never" rule for a site wins.
   alwaysTranslateLanguages: string[];
+  // Every page surely in a language the user doesn't read translates itself as it loads, with no
+  // button pressed. On by default, but it fires only once the user has allowed all sites: telling a
+  // page's language means reading it, and the browser asks for that with one click.
+  autoTranslate: boolean;
   // Never translate inside form fields, even when a rule matches.
   skipFormFields: boolean;
   // Refresh the model catalog at most this often. The catalog is the only periodic network call.
@@ -66,6 +70,7 @@ export function defaultSettings(uiLanguage?: string): Settings {
     siteRules: {},
     neverTranslateLanguages: [target],
     alwaysTranslateLanguages: [],
+    autoTranslate: true,
     skipFormFields: true,
     catalogRefreshHours: 24,
     sourceLanguages: {},
@@ -104,6 +109,7 @@ export function mergeSettings(stored: unknown, uiLanguage?: string): Settings {
   }
   if (typeof input.showOriginalOnHover === "boolean") out.showOriginalOnHover = input.showOriginalOnHover;
   if (typeof input.selectionPopup === "boolean") out.selectionPopup = input.selectionPopup;
+  if (typeof input.autoTranslate === "boolean") out.autoTranslate = input.autoTranslate;
   if (typeof input.skipFormFields === "boolean") out.skipFormFields = input.skipFormFields;
   if (typeof input.experimentalModels === "boolean") out.experimentalModels = input.experimentalModels;
   if (input.engine === "bergamot" || input.engine === "chrome" || input.engine === "libretranslate") out.engine = input.engine;
@@ -182,7 +188,7 @@ export function blockedReason(
 // not. A rule for the site says more than a rule for a language, in both directions: "always" needs
 // no detection at all, and "never" keeps the page as it is whatever it is written in.
 export function autoTranslateTrigger(
-  settings: Pick<Settings, "siteRules" | "alwaysTranslateLanguages">,
+  settings: Pick<Settings, "siteRules" | "alwaysTranslateLanguages" | "autoTranslate">,
   url: string | null | undefined
 ): "site" | "language" | null {
   const host = hostOf(url);
@@ -190,7 +196,18 @@ export function autoTranslateTrigger(
   const rule = settings.siteRules[host];
   if (rule === "never") return null;
   if (rule === "always") return "site";
-  return settings.alwaysTranslateLanguages.length > 0 ? "language" : null;
+  return settings.autoTranslate || settings.alwaysTranslateLanguages.length > 0 ? "language" : null;
+}
+
+// Whether a page in this language translates itself because every page in a language the user
+// doesn't read does. The same sure detection as below, and the same languages left alone.
+export function translatesEveryPage(
+  settings: Pick<Settings, "autoTranslate" | "neverTranslateLanguages" | "targetLanguage">,
+  language: string | null | undefined,
+  confident: boolean
+): boolean {
+  if (!settings.autoTranslate || !language || !confident) return false;
+  return language !== settings.targetLanguage && !settings.neverTranslateLanguages.includes(language);
 }
 
 // Whether a page in this language translates itself. The language has to be sure: this runs with

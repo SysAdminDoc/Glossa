@@ -18,7 +18,7 @@ const messages = JSON.parse(
   }
 };
 (globalThis as { __GLOSSA_HAS_OFFSCREEN__?: boolean }).__GLOSSA_HAS_OFFSCREEN__ = false;
-const { autoTranslateTrigger, blockedReason, catalogMaxAgeMs, defaultSettings, hostOf, isAlwaysTranslated, mergeSettings } = await import(
+const { autoTranslateTrigger, blockedReason, catalogMaxAgeMs, defaultSettings, hostOf, isAlwaysTranslated, mergeSettings, translatesEveryPage } = await import(
   "../src/shared/settings.ts"
 );
 
@@ -113,8 +113,8 @@ test("languages to always translate are stored as a clean list", () => {
 });
 
 test("a page that loads is looked at when its site or some language is always translated", () => {
-  const none = { siteRules: {}, alwaysTranslateLanguages: [] as string[] };
-  const byLanguage = { siteRules: { "always.example": "always" as const, "never.example": "never" as const }, alwaysTranslateLanguages: ["es"] };
+  const none = { siteRules: {}, alwaysTranslateLanguages: [] as string[], autoTranslate: false };
+  const byLanguage = { siteRules: { "always.example": "always" as const, "never.example": "never" as const }, alwaysTranslateLanguages: ["es"], autoTranslate: false };
   assert.equal(autoTranslateTrigger(none, "https://example.com/"), null);
   assert.equal(autoTranslateTrigger(byLanguage, "https://example.com/noticias"), "language");
   // A rule for the site says more than a rule for a language, in both directions.
@@ -135,6 +135,22 @@ test("only a page surely in an always-translated language translates itself", ()
   // A language the user reads stays untouched, and so does the one they translate into.
   assert.equal(isAlwaysTranslated(settings, "fr", true), false);
   assert.equal(isAlwaysTranslated({ ...settings, neverTranslateLanguages: [] }, "en", true), false);
+});
+
+test("with automatic translation on, every page surely in a language the user doesn't read translates itself", () => {
+  assert.equal(defaultSettings("en-US").autoTranslate, true);
+  assert.equal(mergeSettings({ autoTranslate: false }, "en-US").autoTranslate, false);
+  assert.equal(mergeSettings({ autoTranslate: "no" }, "en-US").autoTranslate, true);
+  const rules = { siteRules: { "never.example": "never" as const }, alwaysTranslateLanguages: [] as string[], autoTranslate: true };
+  assert.equal(autoTranslateTrigger(rules, "https://example.com/"), "language");
+  // A "never" rule still wins.
+  assert.equal(autoTranslateTrigger(rules, "https://never.example/"), null);
+  const settings = { autoTranslate: true, targetLanguage: "en", neverTranslateLanguages: ["en", "fr"] };
+  assert.equal(translatesEveryPage(settings, "de", true), true);
+  assert.equal(translatesEveryPage(settings, "de", false), false);
+  assert.equal(translatesEveryPage(settings, "fr", true), false);
+  assert.equal(translatesEveryPage({ ...settings, neverTranslateLanguages: [] }, "en", true), false);
+  assert.equal(translatesEveryPage({ ...settings, autoTranslate: false }, "de", true), false);
 });
 
 test("hostOf survives the urls a browser tab can actually hold", () => {
